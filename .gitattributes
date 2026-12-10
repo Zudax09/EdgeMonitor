@@ -1,0 +1,15 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+*.cmd text eol=crlf
+*.zip binary
+*.png binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.mp4 binary
+driver/** -text -whitespace
+docs/assets/fonts/OFL.txt -whitespace
+*.ttf binary

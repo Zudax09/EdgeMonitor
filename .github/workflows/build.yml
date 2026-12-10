@@ -1,0 +1,80 @@
+name: Build Windows package
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compile and run display geometry tests
+        run: |
+          mkdir -p build
+          c++ -std=c++20 -O2 tests/layout.cpp -o build/layout-test
+          ./build/layout-test
+
+      - name: Install the pinned cross-compiler
+        env:
+          TOOLCHAIN: llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64
+          CHECKSUM: a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 3 \
+            "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$TOOLCHAIN.tar.xz" \
+            --output "$TOOLCHAIN.tar.xz"
+          echo "$CHECKSUM  $TOOLCHAIN.tar.xz" | sha256sum --check
+          tar -xf "$TOOLCHAIN.tar.xz"
+          echo "$RUNNER_TEMP/$TOOLCHAIN/bin" >> "$GITHUB_PATH"
+
+      - name: Build native Windows app
+        run: bash build.sh
+
+      - name: Compile the Windows navigation fixture
+        run: |
+          x86_64-w64-mingw32-clang++ -std=c++20 -static -DUNICODE -D_UNICODE \
+            -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 tests/navigation.cpp \
+            -o build/navigation-test.exe -lshell32 -luser32 -lgdi32 -lole32 \
+            -luuid -lwtsapi32 -lruntimeobject -lkernel32
+
+      - name: Package app, signed driver and source
+        run: |
+          python3 scripts/package.py --output dist/EdgeMonitor-Windows-x64.zip
+          cd dist && sha256sum --check EdgeMonitor-Windows-x64.zip.sha256
+
+      - name: Upload portable ZIP and checksum
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: EdgeMonitor-Windows-x64-release-files
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Upload navigation fixture
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: navigation-fixture
+          path: build/navigation-test.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  navigation:
+    runs-on: windows-2025
+    needs: build
+    steps:
+      - name: Download navigation fixture
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: navigation-fixture
+      - name: Run controller tests on a disposable Windows runner
+        shell: pwsh
+        run: .\navigation-test.exe

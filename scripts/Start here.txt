@@ -1,0 +1,42 @@
+EdgeMonitor for Windows 11 x64
+
+Extract the whole ZIP to a folder you want to keep. Open EdgeMonitor.exe.
+On a fresh setup, choose Yes and approve the administrator prompt for the
+bundled virtual display driver. EdgeMonitor itself runs as a regular app.
+
+Open Windows Settings → System → Display. Keep a physical panel as your main
+display and extend the virtual outputs. A fresh setup adds three virtual
+displays shared among one to three physical panels.
+
+Run the showcase
+
+Double-click Run demo.cmd or choose Run product demo in the tray menu.
+The app moves a disposable workspace to a virtual display, returns home,
+revisits the page, and runs the five-second video test on your hardware.
+Ctrl+Alt+Home returns all panels home.
+
+Try a page
+
+Keep pushing upward after the pointer reaches the middle of an exposed top
+edge. Only that physical panel switches. Try dragging a window through the
+edge, typing on the page, coming home and revisiting the same page.
+
+Controls
+
+Ctrl+Alt+M or the tray icon opens controls. When another app owns the main
+shortcut, try Ctrl+Alt+Shift+M. Ctrl+Alt+Home returns every panel home.
+Display status and timing shows the current physical and virtual displays.
+From an active page, Run 5-second video test measures source and submitted
+capture frames and compares three output-buffer colors in SDR.
+
+If a virtual display is detached, choose Enable detached virtual displays
+and Rescan displays. Windows Display Settings also lets you extend an output.
+
+Files
+
+Source/ contains the application source, tests and BUILD.md.
+driver/ contains Virtual Display Driver 26.12.3, its signed catalog and license.
+Preferences are saved in %LOCALAPPDATA%\EdgeMonitor\settings.ini.
+Choose Exit EdgeMonitor before removing the app folder. The driver stays
+available to other apps until you uninstall Virtual Display Driver in
+Device Manager. The EdgeMonitor executable is unsigned.
