@@ -1,18 +1,18 @@
 # EdgeMonitor
 
-Give one Windows monitor a second page. Push past its exposed top edge to open a virtual display on that panel. Drag a window through, work on it, and come home. The window stays on its page, and the other monitors keep showing their own desktops.
+Push past the top of your center monitor and carry a window onto the page above it. The window stays there when you come home. Your left and right monitors keep their own desktops.
 
 **[Download for Windows 11 x64](docs/downloads/EdgeMonitor-Windows-x64.zip?raw=1)** · [Explore the interactive desk](https://zudax09.github.io/EdgeMonitor/) · [Build from source](BUILD.md)
 
-[![EdgeMonitor. A virtual page above the center monitor, with a landscape panel to its left and a portrait panel to its right.](docs/assets/social-card.png)](#run-the-live-demo)
+[![Animated three-monitor desk. Five virtual pages surround two landscape monitors and a portrait monitor. The pointer carries a field note through the center monitor’s top edge, returns home, and revisits it.](media/three-monitor-desk.gif)](https://zudax09.github.io/EdgeMonitor/)
 
-## Run the live demo
+The solid frames are physical monitors. The dashed frames show five possible virtual page positions. Watch the center monitor and the purple **Notes** page as the field note crosses the edge. When **Ctrl+Alt+Home** appears, the note stays on Notes. [Pause or step through the interactive desk](https://zudax09.github.io/EdgeMonitor/)
+
+## Set up your desk
 
 1. Extract the whole ZIP to a folder you want to keep. Start **EdgeMonitor.exe**. On a fresh installation, approve the bundled virtual display driver setup when Windows asks. EdgeMonitor itself runs as a regular desktop app.
 2. Open **Settings → System → Display**. Keep a physical monitor as your main display and extend the virtual outputs. EdgeMonitor supports one to three physical panels and creates three virtual displays on a fresh setup.
-3. Double-click **Run demo.cmd**, or select **Run product demo** from the EdgeMonitor tray menu. The app moves its own workspace onto a virtual display, shows the home desktop, and reopens that same workspace. It then runs the five-second video test on your hardware. The tour handles the navigation for you.
-
-[![A frame from the native EdgeMonitor showcase. Open the recorded demo.](docs/assets/demo-poster.png)](docs/assets/demo.mp4?raw=1)
+3. Open **Set page positions** in the tray menu. To try the crossing pictured above, assign a virtual display to **Above** on your center monitor.
 
 ## Try it with a window
 
