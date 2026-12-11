@@ -1,42 +1,53 @@
-EdgeMonitor for Windows 11 x64
+EdgeMonitor for Windows
 
-Extract the whole ZIP to a folder you want to keep. Open EdgeMonitor.exe.
-On a fresh setup, choose Yes and approve the administrator prompt for the
-bundled virtual display driver. EdgeMonitor itself runs as a regular app.
+EdgeMonitor lets one physical panel show a neighboring Windows display when you keep moving the mouse past an exposed edge. Windows apps can open on each virtual display, and screen-sharing software can select it individually. This build supports one to three physical monitors. A fresh setup adds three virtual displays, shared across those panels.
 
-Open Windows Settings → System → Display. Keep a physical panel as your main
-display and extend the virtual outputs. A fresh setup adds three virtual
-displays shared among one to three physical panels.
+First run
 
-Run the showcase
+1. On a 64-bit Intel or AMD Windows 11 PC, extract the entire ZIP into a folder you intend to keep.
+2. Open EdgeMonitor.exe. Choose Yes to set up virtual displays and approve the Windows administrator prompt. The app itself runs as a normal desktop application. The bundled driver comes from the Virtual Display Driver project. The app executable is unsigned.
+3. Open Settings → System → Display. Your physical panels should be arranged as they sit on the desk. Each virtual display needs Extend desktop to this display. Keep a physical panel as your main display. If Windows leaves a virtual display detached, open the EdgeMonitor menu and select Enable detached virtual displays.
+4. Keep moving your mouse upward after it reaches an exposed top edge. The first push assigns an available virtual display. Push back down from that page to return. Assign the other two pages by pushing at other exposed edges. EdgeMonitor saves the assignments for your next session.
 
-Double-click Run demo.cmd or choose Run product demo in the tray menu.
-The app moves a disposable workspace to a virtual display, returns home,
-revisits the page, and runs the five-second video test on your hardware.
-Ctrl+Alt+Home returns all panels home.
+Opening a page uses its existing Windows resolution, refresh rate and position. EdgeMonitor fits the picture to the physical panel and centers it with black margins when the aspect ratios differ. Your page assignments control which physical edge opens each page.
 
-Try a page
+For two 1920 × 1080 landscape panels and a centered 1080 × 1920 portrait panel on the right, the portrait panel extends 420 pixels above and below the center panel. The shared middle section leads to the real panel. The exposed sections can lead to virtual pages. The angle of a panel on the desk requires no software adjustment.
 
-Keep pushing upward after the pointer reaches the middle of an exposed top
-edge. Only that physical panel switches. Try dragging a window through the
-edge, typing on the page, coming home and revisiting the same page.
+Product demo
+
+Double-click Run demo.cmd or choose Run product demo from the controls. The demo moves its own window onto a virtual page, returns home, revisits the page and runs the five-second video test. Stop demo or Ctrl+Alt+Home ends the tour.
 
 Controls
 
-Ctrl+Alt+M or the tray icon opens controls. When another app owns the main
-shortcut, try Ctrl+Alt+Shift+M. Ctrl+Alt+Home returns every panel home.
-Display status and timing shows the current physical and virtual displays.
-From an active page, Run 5-second video test measures source and submitted
-capture frames and compares three output-buffer colors in SDR.
+- Set page positions: choose a virtual display, its physical monitor, and Above, Below, Left or Right. Occupied positions are marked. On a fully shared edge, open the page from that monitor's submenu. Clear this assignment frees one page for reassignment.
+- Ctrl+Alt+End pauses navigation, returns all panels home, and releases the pointer. Press it again to resume.
+- Ctrl+Alt+M or the tray icon opens the controls. If another program owns Ctrl+Alt+M, use Ctrl+Alt+Shift+M or the tray icon. The monitor submenus let you jump to saved pages.
+- Ctrl+Alt+Home returns every panel to its physical desktop. Pause edge navigation releases the pointer and suspends edge switching.
+- Edge resistance works with relative mouse movement and adjusts the amount of additional mouse movement after reaching an edge.
+- Reset page assignments makes the virtual displays available for new directions. Existing windows stay on their Windows displays.
+- While a virtual page is visible, the real pointer operates on that display. Click and drag work on the original application. Crossing a shared physical border goes directly to the neighboring panel. The page stays open when you cross. Exposed edges can open another page or return home.
+- Display status and timing shows the physical and virtual display modes, Windows coordinates, active views and capture timing.
+- Exit EdgeMonitor closes the views and releases the pointer. The Windows display driver remains available, including to other applications.
 
-If a virtual display is detached, choose Enable detached virtual displays
-and Rescan displays. Windows Display Settings also lets you extend an output.
+Test the picture and frame rate on a panel
 
-Files
+Switch that panel to a virtual page. With the pointer on the page, press Ctrl+Alt+M and choose Run 5-second video test. The app draws animated color bars on the virtual display, samples three known colors in the output buffer in SDR, and measures source frames and submitted capture frames per second after a warm-up. The latest result stays in Display status and timing for this session. Repeat on each panel, particularly if they have different refresh rates.
 
-Source/ contains the application source, tests and BUILD.md.
-driver/ contains Virtual Display Driver 26.12.3, its signed catalog and license.
-Preferences are saved in %LOCALAPPDATA%\EdgeMonitor\settings.ini.
-Choose Exit EdgeMonitor before removing the app folder. The driver stays
-available to other apps until you uninstall Virtual Display Driver in
-Device Manager. The EdgeMonitor executable is unsigned.
+The capture-to-submit figure measures software time from the Windows capture timestamp to submission. Panel scan-out, pixel response, and mouse-to-photon delay require external measurement. The color check samples the GPU buffer before the monitor. HDR uses an scRGB output path and the exact 8-bit sample test is available in SDR.
+
+Display behavior
+
+EdgeMonitor uses Windows Graphics Capture, Direct3D 11 and a flip-model swap chain. At matching dimensions it copies the GPU texture pixel for pixel. The regular frame path uses no video codec, network transport or CPU pixel readback. The Windows compositor, GPU and display refresh timing determine the achieved frame rate and latency. Windows content protection and secure desktops can limit capture.
+
+The initial driver configuration advertises the panels' current pixel dimensions at nominal whole-Hz rates, the rotated equivalents and 1080p at 60 Hz. While EdgeMonitor is running, ordinary mouse movement is blocked from hidden virtual outputs, including while edge switching is paused. Exiting EdgeMonitor restores normal Windows pointer travel. Existing driver configurations are reused. If you already use this driver for streaming, its extended outputs are available to EdgeMonitor as well.
+
+The virtual display supplies a Windows desktop even when its view is closed. Use the tray menu to return to a saved page, or Windows display shortcuts to move a window. Physical display changes trigger a rescan. A view whose display goes away returns home.
+
+Files and removal
+
+Preferences are kept in %LOCALAPPDATA%\EdgeMonitor\settings.ini. The driver uses its configured VDDPATH or C:\VirtualDisplayDriver\vdd_settings.xml. To remove the app, exit it and delete its extracted folder. To remove the virtual adapter as well, use Device Manager → Display adapters → Virtual Display Driver → Uninstall device. Other software using that adapter will lose its virtual displays.
+
+The source and build instructions are in Source. The upstream driver license is in driver/LICENSE.txt.
+
+Upstream Virtual Display Driver release 26.12.3
+https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/tag/26.12.3

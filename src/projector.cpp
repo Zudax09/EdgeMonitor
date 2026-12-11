@@ -1,4 +1,5 @@
 #include "projector.hpp"
+#include "layout.hpp"
 #include <d3d11_4.h>
 #include <dxgi1_6.h>
 #include <roapi.h>
@@ -75,6 +76,11 @@ struct Projector::Impl {
     EventRegistrationToken token{};
     bool subscribed=false, hdr=false;
     HWND output{};
+    HWND controller{};
+    UINT generation{};
+    bool buffered=false,retryArmed=false;
+    LONGLONG captureTime=0;
+    HWND scaledChild{};
     int width{}, height{};
     UINT frames=0;
     bool sample=false;
@@ -83,15 +89,44 @@ struct Projector::Impl {
     double age=-1;
     LARGE_INTEGER freq{};
     ~Impl(){
+        if(retryArmed) KillTimer(controller,firstPresentTimer+generation);
         if(watching) item->remove_Closed(closedToken);
         if(subscribed) pool->remove_FrameArrived(token);
         closeWinRT(session); closeWinRT(pool);
+        if(scaledChild){swap.Reset();DestroyWindow(scaledChild);}
+    }
+    bool submit(){
+        HRESULT hr=swap->Present(0,DXGI_PRESENT_DO_NOT_WAIT);
+        if(hr==DXGI_ERROR_WAS_STILL_DRAWING){
+            // A static page may produce no further frame notification.
+            if(!retryArmed && !SetTimer(controller,firstPresentTimer+generation,USER_TIMER_MINIMUM,nullptr))
+                throw std::runtime_error("Could not schedule a presentation retry");
+            retryArmed=true;
+            return false;
+        }
+        check(hr,"Present frame");
+        if(retryArmed){KillTimer(controller,firstPresentTimer+generation);retryArmed=false;}
+        LARGE_INTEGER submitted{};QueryPerformanceCounter(&submitted);
+        age=captureTime>0?1000.0*submitted.QuadPart/freq.QuadPart-captureTime/10000.0:-1;
+        buffered=false;++frames;return true;
     }
 };
 
 Projector::Projector(HWND output,HWND controller,HMONITOR source,int width,int height,UINT id):state(std::make_shared<Impl>()){
     auto& s=*state;
-    s.output=output;s.width=width; s.height=height; QueryPerformanceFrequency(&s.freq);
+    s.output=output;s.controller=controller;s.generation=id;QueryPerformanceFrequency(&s.freq);
+    auto interop=factory<IGraphicsCaptureItemInterop>(L"Windows.Graphics.Capture.GraphicsCaptureItem");
+    auto& item=s.item; check(interop->CreateForMonitor(source,IID_PPV_ARGS(item.GetAddressOf())),"Monitor capture");
+    ABI::Windows::Graphics::SizeInt32 size{}; check(item->get_Size(&size),"Monitor pixel dimensions");
+    if(size.Width<=0 || size.Height<=0) throw std::runtime_error("Empty virtual display");
+    s.width=size.Width;s.height=size.Height;
+    auto area=desk::fit({0,0,s.width,s.height},{0,0,width,height});
+    if(area.width()!=width || area.height()!=height){
+        s.scaledChild=CreateWindowExW(WS_EX_NOACTIVATE,L"STATIC",nullptr,WS_CHILD,
+            area.left,area.top,area.width(),area.height(),output,nullptr,GetModuleHandleW(nullptr),nullptr);
+        if(!s.scaledChild) throw std::runtime_error("Could not create the fitted page surface");
+        s.output=s.scaledChild;
+    }
     ComPtr<IDXGIFactory2> fac;
     check(CreateDXGIFactory1(IID_PPV_ARGS(fac.GetAddressOf())),"DXGI factory");
     HMONITOR physical=MonitorFromWindow(output,MONITOR_DEFAULTTONEAREST);
@@ -116,11 +151,11 @@ Projector::Projector(HWND output,HWND controller,HMONITOR source,int width,int h
     if(SUCCEEDED(s.context.As(&threading))) threading->SetMultithreadProtected(TRUE);
     ComPtr<IDXGIDevice1> gpu; check(s.device.As(&gpu),"DXGI device"); check(gpu->SetMaximumFrameLatency(1),"Frame latency");
     DXGI_SWAP_CHAIN_DESC1 desc{};
-    desc.Width=width; desc.Height=height;
+    desc.Width=s.width; desc.Height=s.height;
     desc.Format=s.hdr?DXGI_FORMAT_R16G16B16A16_FLOAT:DXGI_FORMAT_B8G8R8A8_UNORM;
     desc.SampleDesc.Count=1; desc.BufferUsage=DXGI_USAGE_RENDER_TARGET_OUTPUT; desc.BufferCount=2;
-    desc.SwapEffect=DXGI_SWAP_EFFECT_FLIP_DISCARD; desc.Scaling=DXGI_SCALING_NONE; desc.AlphaMode=DXGI_ALPHA_MODE_IGNORE;
-    check(fac->CreateSwapChainForHwnd(s.device.Get(),output,&desc,nullptr,nullptr,&s.swap),"Display swap chain");
+    desc.SwapEffect=DXGI_SWAP_EFFECT_FLIP_DISCARD; desc.Scaling=DXGI_SCALING_STRETCH; desc.AlphaMode=DXGI_ALPHA_MODE_IGNORE;
+    check(fac->CreateSwapChainForHwnd(s.device.Get(),s.output,&desc,nullptr,nullptr,&s.swap),"Display swap chain");
     fac->MakeWindowAssociation(output,DXGI_MWA_NO_ALT_ENTER);
     if(s.hdr){
         ComPtr<IDXGISwapChain3> sc; check(s.swap.As(&sc),"HDR swap chain");
@@ -128,10 +163,6 @@ Projector::Projector(HWND output,HWND controller,HMONITOR source,int width,int h
     }
     ComPtr<IInspectable> inspect; check(CreateDirect3D11DeviceFromDXGIDevice(gpu.Get(),&inspect),"WinRT D3D device");
     ComPtr<dx::Direct3D11::IDirect3DDevice> rtDevice; check(inspect.As(&rtDevice),"WinRT D3D interface");
-    auto interop=factory<IGraphicsCaptureItemInterop>(L"Windows.Graphics.Capture.GraphicsCaptureItem");
-    auto& item=s.item; check(interop->CreateForMonitor(source,IID_PPV_ARGS(item.GetAddressOf())),"Monitor capture");
-    ABI::Windows::Graphics::SizeInt32 size{}; check(item->get_Size(&size),"Monitor pixel dimensions");
-    if(size.Width!=width || size.Height!=height) throw std::runtime_error("Capture dimensions differ from the physical panel");
     auto pools=factory<cap::IDirect3D11CaptureFramePoolStatics2>(L"Windows.Graphics.Capture.Direct3D11CaptureFramePool");
     auto format=s.hdr?dx::DirectXPixelFormat_R16G16B16A16Float:dx::DirectXPixelFormat_B8G8R8A8UIntNormalized;
     check(pools->CreateFreeThreaded(rtDevice.Get(),format,2,size,&s.pool),"Capture frame pool");
@@ -152,6 +183,12 @@ Projector::~Projector()=default;
 bool Projector::present(){
     auto& s=*state;
     s.notify->pending=false;
+    if(s.buffered){
+        if(!s.submit()) return false;
+        // This callback may also have been the notification for a newer frame.
+        PostMessageW(s.controller,frameAvailable,s.generation,0);
+        return true;
+    }
     ComPtr<cap::IDirect3D11CaptureFrame> newest;
     for(int i=0;i<2;i++){
         ComPtr<cap::IDirect3D11CaptureFrame> frame;
@@ -198,13 +235,10 @@ bool Projector::present(){
         }
     }
     fnd::TimeSpan stamp{};
-    const bool haveStamp=SUCCEEDED(newest->get_SystemRelativeTime(&stamp)) && stamp.Duration>0;
+    s.captureTime=SUCCEEDED(newest->get_SystemRelativeTime(&stamp))?stamp.Duration:0;
+    closeWinRT(newest);s.buffered=true;
     if(!s.frames) ShowWindow(s.output,SW_SHOWNOACTIVATE);
-    check(s.swap->Present(0,0),"Present frame");
-    LARGE_INTEGER submitted;
-    QueryPerformanceCounter(&submitted);
-    s.age=haveStamp?1000.0*submitted.QuadPart/s.freq.QuadPart-stamp.Duration/10000.0:-1;
-    closeWinRT(newest); ++s.frames; return true;
+    return s.submit();
 }
 std::wstring Projector::stats(){
     const auto& s=*state;

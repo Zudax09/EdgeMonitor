@@ -19,6 +19,16 @@ int main(){
     assert(neighbor(stack,{-100,-1},Edge::bottom)==1);
     assert(outward(hosts[1],{0,0},{-2,-7})==Edge::top);
     assert(!outward(hosts[1],{0,0},{1,2}));
+    const Rect virtualPage{1920,-1567,3840,-487};
+    assert(homeCrossing(virtualPage,{0,-1},{2400,-488},{0,1})==Edge::bottom);
+    assert(homeCrossing(virtualPage,{0,1},{2400,-1567},{0,-1})==Edge::top);
+    assert(homeCrossing(virtualPage,{-1,0},{3839,-900},{1,0})==Edge::right);
+    assert(homeCrossing(virtualPage,{1,0},{1920,-900},{-1,0})==Edge::left);
+    assert(!homeCrossing(virtualPage,{0,-1},{2400,-488},{20,0}));
+    assert(!homeCrossing(virtualPage,{0,-1},{2400,-488},{0,-1}));
+    assert(!homeCrossing(virtualPage,{0,-1},{2400,-510},{0,8}));
+    assert(!homeCrossing(virtualPage,{0,-1},{2400,-300},{0,8}));
+    assert(!homeCrossing(virtualPage,{0,-2},{2400,-488},{0,8}));
     auto p=relocate({1980,-400},hosts[2],{9000,0,10080,1920}); assert((p==Point{9060,20}));
     const auto group=bounds(hosts);
     assert(group.left==-1920 && group.top==-420 && group.right==3000 && group.bottom==1500);

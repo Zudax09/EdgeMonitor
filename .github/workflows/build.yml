@@ -49,6 +49,16 @@ jobs:
       - name: Package app, signed driver and source
         run: |
           python3 scripts/package.py --output dist/EdgeMonitor-Windows-x64.zip
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          name = "EdgeMonitor-Windows-x64.zip"
+          with ZipFile(f"dist/{name}") as build, ZipFile(f"docs/downloads/{name}") as site:
+              if set(build.namelist()) != set(site.namelist()):
+                  raise SystemExit("Website download has different package contents")
+              for path in build.namelist():
+                  if build.read(path) != site.read(path):
+                      raise SystemExit(f"Website download differs from this build at {path}")
+          PY
           cd dist && sha256sum --check EdgeMonitor-Windows-x64.zip.sha256
 
       - name: Upload portable ZIP and checksum

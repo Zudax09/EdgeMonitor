@@ -19,7 +19,6 @@ inline bool refreshMatches(double actual,double desired){
 // Only extended outputs can have independent content.
 std::vector<Display> displays();
 int extendVirtualDisplays();
-void matchMode(const Display& source,const Display& host);
 std::wstring winError(DWORD code);
 std::wstring moduleDirectory();
 int driverSetup();

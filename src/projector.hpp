@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 constexpr UINT frameAvailable=WM_APP+12, captureClosed=WM_APP+13;
+constexpr UINT_PTR firstPresentTimer=0x10000;
 // All callbacks notify the controller using a generation ID so late frames are harmless.
 class Projector {
     struct Impl;

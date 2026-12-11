@@ -30,6 +30,17 @@ inline Rect bounds(const std::vector<Rect>& screens){
 inline bool intersects(Rect a,Rect b){
     return std::max(a.left,b.left)<std::min(a.right,b.right) && std::max(a.top,b.top)<std::min(a.bottom,b.bottom);
 }
+inline Rect excludeOutput(Rect region,Rect host,Rect output){
+    if(!intersects(region,output)) return region;
+    Rect best=host;
+    auto area=[](Rect r){return std::int64_t(r.width())*r.height();};
+    auto consider=[&](Rect r){if(area(r)>area(best)) best=r;};
+    if(host.right<=output.left) consider({region.left,region.top,output.left,region.bottom});
+    if(host.left>=output.right) consider({output.right,region.top,region.right,region.bottom});
+    if(host.bottom<=output.top) consider({region.left,region.top,region.right,output.top});
+    if(host.top>=output.bottom) consider({region.left,output.bottom,region.right,region.bottom});
+    return best;
+}
 enum class Edge { left, right, top, bottom };
 inline Point step(Edge e) {
     switch(e) {
@@ -39,7 +50,19 @@ inline Point step(Edge e) {
 }
 inline Point adjacent(Point p, Edge e) { auto d=step(e); return {p.x+d.x,p.y+d.y}; }
 inline Point relocate(Point p, Rect a, Rect b) {
-    return b.clamp({b.left+p.x-a.left,b.top+p.y-a.top});
+    p=a.clamp(p);
+    auto scale=[](int n,int from,int to){
+        return from<=1?0:int((std::int64_t(n)*(to-1)+(from-1)/2)/(from-1));
+    };
+    return {b.left+scale(p.x-a.left,a.width(),b.width()),b.top+scale(p.y-a.top,a.height(),b.height())};
+}
+inline Rect fit(Rect src,Rect dst){
+    int w=dst.width(),h=dst.height();
+    if(std::int64_t(w)*src.height()>std::int64_t(h)*src.width())
+        w=std::max(1,int(std::int64_t(h)*src.width()/src.height()));
+    else h=std::max(1,int(std::int64_t(w)*src.height()/src.width()));
+    int x=dst.left+(dst.width()-w)/2,y=dst.top+(dst.height()-h)/2;
+    return {x,y,x+w,y+h};
 }
 inline Point landing(Point p, Rect r, Edge direction) {
     switch(direction) {
@@ -53,6 +76,23 @@ inline std::optional<Edge> outward(Rect r, Point p, Point motion) {
     bool y=(p.y==r.top && motion.y<0)||(p.y==r.bottom-1 && motion.y>0);
     if (x && (!y || std::abs(motion.x)>=std::abs(motion.y))) return motion.x<0?Edge::left:Edge::right;
     if (y) return motion.y<0?Edge::top:Edge::bottom;
+    return {};
+}
+// Raw movement and GetCursorPos may describe opposite sides of the same
+// contact. Honor a homeward push at the seam, including a small overshoot
+// if Windows released the clip. Tangential motion is never a return.
+inline std::optional<Edge> homeCrossing(Rect r,Point cell,Point p,Point motion){
+    auto crosses=[](int remaining,int outwardMotion){
+        return outwardMotion>0 && remaining<=1 && remaining>=-outwardMotion;
+    };
+    if(p.x>=r.left && p.x<r.right){
+        if(cell==Point{0,-1} && crosses(r.bottom-1-p.y,motion.y)) return Edge::bottom;
+        if(cell==Point{0,1} && crosses(p.y-r.top,-motion.y)) return Edge::top;
+    }
+    if(p.y>=r.top && p.y<r.bottom){
+        if(cell==Point{-1,0} && crosses(r.right-1-p.x,motion.x)) return Edge::right;
+        if(cell==Point{1,0} && crosses(p.x-r.left,-motion.x)) return Edge::left;
+    }
     return {};
 }
 inline int neighbor(const std::vector<Rect>& hosts, Point p, Edge e) {

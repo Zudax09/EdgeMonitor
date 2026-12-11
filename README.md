@@ -2,7 +2,7 @@
 
 Give one Windows monitor a second page. Push past its exposed top edge to open a virtual display on that panel. Drag a window through, work on it, and come home. The window stays on its page, and the other monitors keep showing their own desktops.
 
-**[Download for Windows 11 x64](docs/downloads/EdgeMonitor-Windows-x64.zip?raw=1)** · [Watch the demo](docs/assets/demo.webp?raw=1) · [Build from source](BUILD.md)
+**[Download for Windows 11 x64](docs/downloads/EdgeMonitor-Windows-x64.zip?raw=1)** · [Explore the interactive desk](https://zudax09.github.io/EdgeMonitor/) · [Build from source](BUILD.md)
 
 [![EdgeMonitor. A virtual page above the center monitor, with a landscape panel to its left and a portrait panel to its right.](docs/assets/social-card.png)](#run-the-live-demo)
 
@@ -12,19 +12,21 @@ Give one Windows monitor a second page. Push past its exposed top edge to open a
 2. Open **Settings → System → Display**. Keep a physical monitor as your main display and extend the virtual outputs. EdgeMonitor supports one to three physical panels and creates three virtual displays on a fresh setup.
 3. Double-click **Run demo.cmd**, or select **Run product demo** from the EdgeMonitor tray menu. The app moves its own workspace onto a virtual display, shows the home desktop, and reopens that same workspace. It then runs the five-second video test on your hardware. The tour handles the navigation for you.
 
-[![A frame from the native EdgeMonitor showcase. Open the recorded demo.](docs/assets/demo-poster.png)](docs/assets/demo.webp?raw=1)
+[![A frame from the native EdgeMonitor showcase. Open the recorded demo.](docs/assets/demo-poster.png)](docs/assets/demo.mp4?raw=1)
 
 ## Try it with a window
 
 On a physical desktop, aim at the middle of an exposed top edge. **Keep moving the mouse upward after the pointer stops.** The extra motion opens a page. Try the same push while holding a window by its title bar, then type on the page. Return home and push through the same edge again to find the window where you left it.
 
-At a shared border, the pointer can still travel to the neighboring physical panel. From a virtual page, a saved adjacent page or the route home takes priority.
+Crossing a shared border moves the pointer directly to the neighboring physical monitor. The page stays open on the monitor you left. Exposed edges can open another page or return home.
 
 | To do this | Use this |
 | --- | --- |
 | Open controls | **Ctrl+Alt+M** or click the tray icon. If another app owns that shortcut, try **Ctrl+Alt+Shift+M**. |
 | Return every panel home | **Ctrl+Alt+Home** |
 | Switch directly to a saved page | Choose the monitor and page in the tray menu. |
+| Assign a virtual display to an edge | **Set page positions** in the tray menu |
+| Pause or resume edge navigation | **Ctrl+Alt+End** |
 | Change how hard to push | **Edge resistance** |
 | Check the display count, active pages and timing | **Display status and timing** |
 | Measure a page | With the pointer on the page, choose **Run 5-second video test**. |

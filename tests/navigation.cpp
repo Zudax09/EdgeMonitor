@@ -1,5 +1,28 @@
 // Integration fixture for the Windows controller. All display changes and capture
 // notifications are simulated. The Windows message/window APIs and INI storage are real.
+#include <windows.h>
+// Exercise confinement and handoff entirely in memory, without taking the
+// operator's pointer or presenting a topmost window on their working desktop.
+static POINT simulatedPointer{600,500};
+static RECT desktop{-1920,-2407,3000,1433},clip=desktop;
+static BOOL testGetCursor(POINT* p){*p=simulatedPointer;return TRUE;}
+static BOOL testSetCursor(int x,int y){simulatedPointer={x,y};return TRUE;}
+static BOOL testGetClip(RECT* r){*r=clip;return TRUE;}
+static BOOL testClip(const RECT* r){clip=r?*r:desktop;return TRUE;}
+static int testMetric(int n){
+    switch(n){
+        case SM_XVIRTUALSCREEN:return desktop.left;case SM_YVIRTUALSCREEN:return desktop.top;
+        case SM_CXVIRTUALSCREEN:return desktop.right-desktop.left;
+        case SM_CYVIRTUALSCREEN:return desktop.bottom-desktop.top;
+        default:return GetSystemMetrics(n);
+    }
+}
+#define GetCursorPos testGetCursor
+#define SetCursorPos testSetCursor
+#define GetClipCursor testGetClip
+#define ClipCursor testClip
+#define GetSystemMetrics testMetric
+#define SetWindowPos(w,a,x,y,cx,cy,flags) (TRUE)
 #include "../src/app.cpp"
 #include <cassert>
 #include <iostream>
@@ -7,7 +30,6 @@ static std::vector<Display> fixture;
 static bool failCapture=false;
 std::vector<Display> displays(){return fixture;}
 int extendVirtualDisplays(){return 0;}
-void matchMode(const Display&,const Display&){}
 int driverSetup(){return 0;}
 bool virtualDriverInstalled(){return false;}
 std::wstring moduleDirectory(){return L".";}
@@ -65,6 +87,126 @@ int main(){
     auto gone=hosts[1].shown->source;
     fixture.erase(std::remove_if(fixture.begin(),fixture.end(),[&](auto& d){return d.key==gone;}),fixture.end());
     scan();assert(!hosts[1].shown && virtuals.size()==2);
+    homes();
+    fixture={screen(L"left",{-1920,0,0,1080},false),screen(L"centre",{0,0,1920,1080},false),
+        screen(L"right",{1920,-487,3000,1433},false),screen(L"v1",{0,-1219,1920,-139},true),
+        screen(L"v2",{1920,-2407,3000,-487},true),screen(L"v3",{-1920,-1219,0,-139},true)};
+    scan();
+    assert(nativeTravel && clip.left==-1920 && clip.right==3000);
+    assert(!exposedSide(hosts[1].d.rect,Edge::right));
+    assert(exposedSide(hosts[2].d.rect,Edge::left));
+    for(int x:{-5,5,1915,1925,1910,-10}){
+        testSetCursor(x,540);motion({4,0});
+        assert(simulatedPointer.x==x && nativeTravel);
+        Rect safe{clip.left,clip.top,clip.right,clip.bottom};
+        assert(safe.contains({x,540}));
+        for(const auto& v:virtuals) assert(!desk::intersects(safe,v.rect));
+    }
+    place(2,{1920,540});motion({-8,0});
+    assert(pointerHost==1 && simulatedPointer.x==1919); // shared border beyond the portrait fence
+    testSetCursor(650,1);motion({0,1});
+    testSetCursor(650,-143);motion({0,-120});
+    assert(simulatedPointer.y==0 && pointerHost==1);
+    testSetCursor(650,-145);health();assert(simulatedPointer.y==0);
+    WritePrivateProfileStringW(L"Pages",nullptr,nullptr,ini.c_str());readPages();
+    auto pickMenu=positionMenu();
+    assert(GetMenuItemCount(pickMenu)==3);
+    auto panelMenu=GetSubMenu(GetSubMenu(pickMenu,0),1);
+    auto cmd=GetMenuItemID(panelMenu,0);
+    assert(cmd>=firstPositionCommand && cmd-firstPositionCommand<positionChoices.size());
+    auto choice=positionChoices[cmd-firstPositionCommand];
+    assert((choice.source==L"v1" && choice.host==L"centre" && choice.cell==Point{0,-1}));
+    DestroyMenu(pickMenu);
+    assert(setPosition(choice));readPages();
+    assert(forCell(hosts[1],{0,-1})->key==L"v1");
+    assert(!setPosition({L"centre",L"v2",{0,-1}}));
+    pickMenu=positionMenu();
+    assert(GetMenuState(GetSubMenu(GetSubMenu(pickMenu,0),1),0,MF_BYPOSITION)&MF_CHECKED);
+    assert(GetMenuState(GetSubMenu(GetSubMenu(pickMenu,1),1),0,MF_BYPOSITION)&MF_GRAYED);
+    DestroyMenu(pickMenu);
+    activate(1,{0,-1},{600,1078});assert(hosts[1].pending);frame(hosts[1].pending->id);
+    assert(hosts[1].shown && !nativeTravel);
+    assert(!pointerGuard::excludes({600,-1190}));
+    assert(pointerGuard::excludes({-600,-1190}));
+    testSetCursor(1919,-1219+540);motion({8,0});
+    assert(pointerHost==2 && nativeTravel && simulatedPointer.x==1920);
+    testSetCursor(1915,540);motion({-8,0});
+    assert(pointerHost==1 && !nativeTravel && simulatedPointer.y==-1219+540);
+    // Sampled movement must cross a shared seam even when no final relative
+    // packet arrives. A page assigned past that seam must not swallow the exit.
+    assert(setPosition({L"centre",L"v3",{1,-1}}));
+    const auto originalView=hosts[1].shown->id;
+    for(int y:{2,540,1075}){
+        testSetCursor(1850,-1219+y);samplePageCursor();
+        testSetCursor(1919,-1219+y);samplePageCursor();
+        assert(pointerHost==2 && nativeTravel && simulatedPointer.x==1920 && simulatedPointer.y==y);
+        assert(hosts[1].shown->id==originalView && !hosts[1].pending);
+        testSetCursor(1916,y);samplePageCursor();
+        assert(pointerHost==1 && !nativeTravel && simulatedPointer.y==-1219+y);
+    }
+    testSetCursor(65,-1219+400);samplePageCursor();
+    testSetCursor(0,-1219+400);samplePageCursor();assert(pointerHost==0 && nativeTravel);
+    testSetCursor(2,400);samplePageCursor();assert(pointerHost==1 && !nativeTravel);
+    assert(setPosition({L"",L"v3",{}}));
+    proc(nullptr,WM_HOTKEY,3,0);
+    assert(paused && !hosts[1].shown && !ownsClip && EqualRect(&clip,&desktop));
+    MSLLHOOKSTRUCT move{};move.pt={600,-1190};
+    assert(pointerGuard::mouse(HC_ACTION,WM_MOUSEMOVE,reinterpret_cast<LPARAM>(&move))==1);
+    assert(!pointerGuard::excludes({0,500}));
+    proc(nullptr,WM_HOTKEY,3,0);assert(!paused && nativeTravel);
+    assert(setPosition({L"right",L"v1",{1,0}}));readPages();
+    assert(!forCell(hosts[1],{0,-1}) && forCell(hosts[2],{1,0}));
+    assert(setPosition({L"",L"v1",{}}));assert(pages.empty());
+    // The saved desk route is DISPLAY6 above the left panel. Its Windows source
+    // actually borders the right portrait monitor along the lower edge.
+    fixture[4]=screen(L"v2",{1920,-1567,3840,-487},true);
+    scan();assert(setPosition({L"left",L"v2",{0,-1}}));
+    for(int scenario=0;scenario<4;++scenario){
+        place(0,{-1320,0});
+        motion({0,-8});motion({0,-60});assert(hosts[0].pending);
+        frame(hosts[0].pending->id);assert(hosts[0].shown);
+        auto generationId=hosts[0].shown->id;
+        motion({0,-7});assert(hosts[0].shown); // continuing upward after entry
+        testSetCursor(2520,-700);motion({0,24});assert(hosts[0].shown);
+        if(scenario==0){testSetCursor(2520,-488);motion({0,9});} // one downward push
+        if(scenario==1){testSetCursor(2520,-489);motion({0,6});} // sample just before contact
+        if(scenario==2){clip=desktop;testSetCursor(2520,-484);motion({0,12});} // clip cleared at seam
+        if(scenario==3){testSetCursor(3839,-488);motion({15,8});} // diagonal at the corner
+        if(hosts[0].shown){
+            std::cerr<<"FAIL: upper page stayed open in return scenario "<<scenario<<std::endl;
+            return 2;
+        }
+        assert(!hosts[0].pending && pointerHost==0 && nativeTravel);
+        assert(simulatedPointer.y==1 && simulatedPointer.x==(scenario==3?-1:-1320));
+        assert(clip.left==-1920 && clip.right==3000);
+        frame(generationId);motion({0,24});assert(!hosts[0].shown && !hosts[0].pending);
+        assert(forCell(hosts[0],{0,-1})->key==L"v2");
+    }
+    std::cout<<"Left-panel upward entry and downward return passed, including corner and released-clip crossings.\n";
+    for(int x:{1,300,700,960,1150,1300,1490,1800,1918}){
+        place(0,{-1920+x,0});motion({0,-8});motion({0,-60});
+        assert(hosts[0].pending);frame(hosts[0].pending->id);
+        assert(watchPageCursor());samplePageCursor();assert(hosts[0].shown);
+        auto r=effective(hosts[0]).rect;
+        testSetCursor(r.left+x,r.bottom-50);samplePageCursor();assert(hosts[0].shown);
+        testSetCursor(r.left+x+(x==1918?-1:1),r.bottom-50);samplePageCursor();assert(hosts[0].shown);
+        testSetCursor(r.left+x,r.bottom-1); // no WM_INPUT at contact
+        samplePageCursor();
+        assert(!hosts[0].shown && nativeTravel && !watchPageCursor());
+        assert(simulatedPointer.x==-1920+x && simulatedPointer.y==1);
+    }
+    std::cout<<"Same-column return without raw input passed at nine taskbar positions.\n";
+    assert(setPosition({L"right",L"v1",{1,0}}));
+    place(2,{2500,600});
+    activate(2,{1,0},{540,960});assert(hosts[2].pending);
+    assert(pointerGuard::excludes({700,-1000})); // capture has not presented yet
+    frame(hosts[2].pending->id);assert(hosts[2].shown);
+    auto fitted=pageArea(hosts[2]);assert(fitted.width()==1080 && fitted.height()==607);
+    assert(onPanel(hosts[2],effective(hosts[2]).rect.clamp({0,-1219})).y==fitted.top);
+    assert(!pointerGuard::excludes({700,-1000}) && pointerGuard::excludes({2100,-600}));
+    homes();assert(pointerGuard::excludes({700,-1000}));
+    std::cout<<"Hidden outputs blocked before presentation, after return and while paused; fitted landscape page on portrait host passed.\n";
     homes();DeleteFileW(file);
+    std::cout<<"Desk geometry, shared crossings, hidden output recovery, position menus, saved edits and keyboard release passed.\n";
     std::cout<<"Windows controller fixture: independent views, first-frame handoff, saved routes, capture failure, cancelled frames and unplug passed.\n";
 }

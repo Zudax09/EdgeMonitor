@@ -1,4 +1,5 @@
 #include "displays.hpp"
+#include "pointer_guard.hpp"
 #include "projector.hpp"
 #include "probe.hpp"
 #include "showcase.hpp"
@@ -21,7 +22,7 @@ namespace fs=std::filesystem;
 namespace {
 constexpr UINT trayEvent=WM_APP+1;
 constexpr UINT launchDemo=WM_APP+20;
-constexpr UINT_PTR rescanTimer=2, healthTimer=3;
+constexpr UINT_PTR rescanTimer=2, healthTimer=3, tourTimer=4;
 constexpr int goHome=1, pauseNav=2, scanNow=3, openSettings=4, installDriver=5, diagnostics=6, forgetPages=7, quitApp=8;
 constexpr int light=10, medium=11, firm=12, videoTest=13, extendDisplays=14, demoCommand=15, selectPage=100;
 HINSTANCE instance;
@@ -35,6 +36,7 @@ std::wstring lastNotice;
 ULONGLONG noticeTime=0;
 bool nativeTravel=false, paused=false, suspended=false, menuUp=false, ownsClip=false, ready=false;
 RECT owned{};
+RECT fullDesktop{};
 int pointerHost=-1, threshold=48;
 UINT generation=0;
 std::unique_ptr<Probe> probe;
@@ -46,6 +48,7 @@ desk::Pressure pressure;
 struct View {
     std::wstring source;
     Point cell{}, entry{};
+    std::optional<Point> sampledCursor;
     UINT id=0;
     HWND window=nullptr;
     ULONGLONG started=GetTickCount64();
@@ -62,18 +65,24 @@ std::vector<Display> virtuals;
 std::vector<Rect> geometry;
 std::vector<Page> pages;
 std::vector<std::pair<int,Point>> choices;
-enum class TourStage { introduction, opening, workspace, home, reopening, revisit, videoIntro, measuring, results };
+constexpr UINT firstPositionCommand=10000;
+std::vector<Page> positionChoices;
+bool pauseShortcut=false;
+enum class TourStage { introduction, ascent, opening, arrival, writing, workspace, home, reopening,
+                       revisit, videoIntro, measuring, leavePage, enterHome, results };
 struct Tour {
-    Showcase workspace;
-    std::unique_ptr<Showcase> homeCard;
+    Showcase homeDesk,pageDesk,workspace;
     std::wstring host, source, measurement;
     Point cell{0,-1};
+    int anchor=0;
+    size_t typed=0;
     TourStage stage=TourStage::introduction;
-    ULONGLONG deadline=0;
-    explicit Tour(HINSTANCE app):workspace(app){}
+    ULONGLONG started=0, deadline=0;
+    explicit Tour(HINSTANCE app):homeDesk(app,Showcase::Kind::home),pageDesk(app,Showcase::Kind::page),workspace(app,Showcase::Kind::notes){}
     void wait(TourStage next,ULONGLONG duration){
         stage=next;
-        deadline=GetTickCount64()+duration;
+        started=GetTickCount64();
+        deadline=started+duration;
     }
 };
 std::unique_ptr<Tour> tour;
@@ -120,6 +129,18 @@ const Display& effective(const Host& h){
     return h.d;
 }
 Point cellOf(const Host& h){return h.shown?h.shown->cell:Point{};}
+Rect pageArea(const Host& h){return desk::fit(effective(h).rect,h.d.rect);}
+Point onPanel(const Host& h,Point p){return desk::relocate(p,effective(h).rect,pageArea(h));}
+Point onPage(const Host& h,Point p){return desk::relocate(p,pageArea(h),effective(h).rect);}
+void guardOutputs(){
+    std::vector<Rect> hidden;
+    for(const auto& v:virtuals){
+        if(!menuUp && pointerHost>=0 && pointerHost<int(hosts.size()) && hosts[pointerHost].shown &&
+           hosts[pointerHost].shown->source==v.key) continue;
+        hidden.push_back(v.rect);
+    }
+    pointerGuard::set(std::move(hidden));
+}
 void readPages(){
     pages.clear();
     for(auto& v:virtuals){
@@ -144,29 +165,32 @@ RECT desktopBounds(){
     int x=GetSystemMetrics(SM_XVIRTUALSCREEN),y=GetSystemMetrics(SM_YVIRTUALSCREEN);
     return {x,y,x+GetSystemMetrics(SM_CXVIRTUALSCREEN),y+GetSystemMetrics(SM_CYVIRTUALSCREEN)};
 }
-bool externalClip(){
-    RECT cur{},full=desktopBounds();
+bool externalClip(RECT& cur){
     if(!GetClipCursor(&cur)) return true;
-    return !EqualRect(&cur,&full) && !(ownsClip && EqualRect(&cur,&owned));
+    return !EqualRect(&cur,&fullDesktop) && !(ownsClip && EqualRect(&cur,&owned));
 }
+bool externalClip(){RECT cur{};return externalClip(cur);}
 void releaseClip(){
     RECT current{};
     if(ownsClip && GetClipCursor(&current) && EqualRect(&current,&owned)) ClipCursor(nullptr);
     ownsClip=false;
 }
-void fence(){
+void applyFence(){
     if(!enabled() || pointerHost<0 || externalClip()) return;
     auto region=desk::bounds(geometry);
-    nativeTravel=std::none_of(hosts.begin(),hosts.end(),[](auto& h){return bool(h.shown);}) &&
-        std::none_of(virtuals.begin(),virtuals.end(),[&](auto& v){return desk::intersects(region,v.rect);});
+    nativeTravel=!hosts[pointerHost].shown;
+    if(nativeTravel) for(const auto& v:virtuals) region=desk::excludeOutput(region,hosts[pointerHost].d.rect,v.rect);
     RECT want=native(nativeTravel?region:effective(hosts[pointerHost]).rect);
     if(ClipCursor(&want)) {ownsClip=true;owned=want;}
 }
+void fence(){guardOutputs();applyFence();}
 void place(int index,Point p){
     releaseClip();
     pointerHost=index;
+    guardOutputs();
     auto dest=effective(hosts[index]).rect.clamp(p);
-    SetCursorPos(dest.x,dest.y);fence();pressure.reset();
+    if(hosts[index].shown) hosts[index].shown->sampledCursor=dest;
+    SetCursorPos(dest.x,dest.y);applyFence();pressure.reset();
 }
 int locate(Point p){
     for(size_t i=0;i<hosts.size();i++) if(effective(hosts[i]).rect.contains(p)) return int(i);
@@ -175,16 +199,24 @@ int locate(Point p){
 }
 void homes(){
     demoSetupDeadline=0;
-    if(tour){tour.reset();readPages();}
+    if(tour){KillTimer(controller,tourTimer);tour.reset();readPages();}
     probe.reset();
     Point old=cursor();int index=locate(old);
-    auto back=index>=0?desk::relocate(old,effective(hosts[index]).rect,hosts[index].d.rect):Point{};
+    auto back=index>=0?onPanel(hosts[index],old):Point{};
     releaseClip();
     for(auto& h:hosts){h.pending.reset();h.shown.reset();}
     pointerHost=-1;pressure.reset();
-    if(index>=0){SetCursorPos(back.x,back.y);pointerHost=index;}
+    guardOutputs();
+    if(index>=0){if(back!=old) SetCursorPos(back.x,back.y);pointerHost=index;}
+    else if(!hosts.empty() && pointerHost<0){
+        auto nearest=MonitorFromPoint({old.x,old.y},MONITOR_DEFAULTTONEAREST);
+        auto host=std::find_if(hosts.begin(),hosts.end(),[&](const Host& h){return h.d.monitor==nearest;});
+        if(host==hosts.end()) host=std::find_if(hosts.begin(),hosts.end(),[](const Host& h){return h.d.primary;});
+        if(host!=hosts.end()){auto p=host->d.rect.clamp(old);SetCursorPos(p.x,p.y);pointerHost=int(host-hosts.begin());}
+    }
 }
 void scan(){
+    fullDesktop=desktopBounds();
     auto ds=displays();
     std::vector<Display> ps,vs;
     for(auto& d:ds)(d.virt?vs:ps).push_back(d);
@@ -254,9 +286,9 @@ void activate(int index,Point cell,Point local){
     if(index<0 || index>=int(hosts.size())) return;
     if(cell==Point{}){back(index,local);return;}
     if(!enabled()) return;
-    const auto hostKey=hosts[index].d.key;
     if(hosts[index].pending || cell==cellOf(hosts[index])) return;
-    auto* target=forCell(hosts[index],cell);
+    const bool tourRoute=tour && tour->host==hosts[index].d.key && tour->cell==cell;
+    auto* target=tourRoute && !tour->source.empty()?source(tour->source):forCell(hosts[index],cell);
     if(!target){
         for(auto& v:virtuals){
             bool busy=false;
@@ -266,24 +298,17 @@ void activate(int index,Point cell,Point local){
                 && refreshMatches(v.hz,hosts[index].d.hz)))) target=&v;
         }
     }
+    // The tour starts with all panels home. It may borrow a saved display for this
+    // demonstration without rewriting its assignment or changing its Windows mode.
+    if(!target && tourRoute && !virtuals.empty()) target=&virtuals.front();
     if(!target){notify(L"All virtual displays are assigned. Push back to a saved page or use the tray menu to manage assignments.");return;}
-    auto key=target->key;
     try{
-        const auto oldHost=hosts[index].d;
-        if(target->rect.width()!=oldHost.rect.width() || target->rect.height()!=oldHost.rect.height() ||
-           !refreshMatches(target->hz,oldHost.hz)){
-            matchMode(*target,oldHost);
-            // Windows may reposition other outputs when it resizes a virtual one.
-            scan();
-        }
-        auto host=std::find_if(hosts.begin(),hosts.end(),[&](auto& h){return h.d.key==hostKey;});
-        if(host==hosts.end() || !(target=source(key))) throw std::runtime_error("Display disconnected during the switch");
-        if(target->rect.width()!=host->d.rect.width() || target->rect.height()!=host->d.rect.height())
-            throw std::runtime_error("Windows has not applied the matching pixel dimensions. Rescan and try again.");
-        if(!refreshMatches(target->hz,host->d.hz)) throw std::runtime_error("Windows selected a different refresh rate. Check Advanced display settings.");
-        auto v=std::make_unique<View>(); v->source=key;v->cell=cell;v->entry=local;v->id=++generation;
+        auto* host=&hosts[index];
+        if(tour && tour->source.empty() && host->d.key==tour->host)
+            tour->pageDesk.showDesk(target->rect,L"The same window enters from below.");
+        auto v=std::make_unique<View>(); v->source=target->key;v->cell=cell;v->entry=local;v->id=++generation;
         auto r=host->d.rect;
-        v->window=CreateWindowExW(WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST,L"EdgeMonitorOutput",L"EdgeMonitor view",WS_POPUP,
+        v->window=CreateWindowExW(WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST,L"EdgeMonitorOutput",L"EdgeMonitor view",WS_POPUP|WS_CLIPCHILDREN,
             r.left,r.top,r.width(),r.height(),nullptr,nullptr,instance,nullptr);
         if(!v->window) throw std::runtime_error("Could not create the panel window");
         v->render=std::make_unique<Projector>(v->window,controller,target->monitor,r.width(),r.height(),v->id);
@@ -305,12 +330,12 @@ void frame(UINT id){
             bool active=pointerHost==static_cast<int>(i);
             if(active) releaseClip();
             h.shown=std::move(h.pending);
-            if(active) place(i,{src->rect.left+v->entry.x,src->rect.top+v->entry.y});else fence();
+            if(active) place(i,onPage(h,{r.left+v->entry.x,r.top+v->entry.y}));else fence();
             remember(h,*v);problem.clear();return;
         }catch(const std::exception& e){
             problem=wide(e.what());
             if(pending) h.pending.reset();
-            else {auto p=cursor();auto r=effective(h).rect;back(i,{p.x-r.left,p.y-r.top});}
+            else {auto p=onPanel(h,cursor());back(i,{p.x-h.d.rect.left,p.y-h.d.rect.top});}
             notify(problem);return;
         }
     }
@@ -320,40 +345,99 @@ void closed(UINT id){
         auto& h=hosts[i];
         if(h.pending && h.pending->id==id) h.pending.reset();
         else if(h.shown && h.shown->id==id){
-            auto p=cursor();auto r=effective(h).rect;back(i,{p.x-r.left,p.y-r.top});
+            auto p=onPanel(h,cursor());back(i,{p.x-h.d.rect.left,p.y-h.d.rect.top});
         }else continue;
         problem=L"Windows closed the capture session. Push the edge again to reconnect.";notify(problem);return;
     }
 }
-void motion(Point delta){
-    if(tour || probe || !enabled() || externalClip() || (!delta.x && !delta.y)){pressure.reset();return;}
-    Point p=cursor();
-    int index=locate(p);
-    if(index<0){
-        if(pointerHost>=0) place(pointerHost,effective(hosts[pointerHost]).rect.clamp(p));
+void returnThroughEdge(int index,Point p,Edge edge){
+    const auto& h=hosts[index];
+    auto physical=onPanel(h,p);
+    auto dest=desk::landing(physical,h.d.rect,edge);
+    back(index,{dest.x-h.d.rect.left,dest.y-h.d.rect.top});
+}
+bool crossPanel(int index,Point p,Edge edge){
+    auto& h=hosts[index];
+    Point physical=onPanel(h,p);
+    switch(edge){
+        case Edge::left:physical.x=h.d.rect.left;break;
+        case Edge::right:physical.x=h.d.rect.right-1;break;
+        case Edge::top:physical.y=h.d.rect.top;break;
+        case Edge::bottom:physical.y=h.d.rect.bottom-1;break;
+    }
+    int next=desk::neighbor(geometry,physical,edge);
+    if(next<0) return false;
+    Point crossed=desk::adjacent(physical,edge);
+    if(nativeTravel && PtInRect(&owned,{crossed.x,crossed.y})) pressure.reset();
+    else place(next,onPage(hosts[next],crossed));
+    return true;
+}
+bool watchPageCursor(){
+    return !tour && !probe && enabled() &&
+        std::any_of(hosts.begin(),hosts.end(),[](const Host& h){return bool(h.shown);});
+}
+void samplePageCursor(){
+    if(externalClip()) return;
+    auto p=cursor();
+    if(nativeTravel){
+        int i=locate(p);
+        if(i>=0 && hosts[i].shown && hosts[i].d.rect.contains(p))
+            place(i,onPage(hosts[i],p));
         return;
     }
+    for(size_t i=0;i<hosts.size();++i){
+        auto& h=hosts[i];
+        if(!h.shown) continue;
+        auto r=effective(h).rect;
+        if(!r.contains(p)){h.shown->sampledCursor.reset();continue;}
+        auto previous=h.shown->sampledCursor;
+        h.shown->sampledCursor=p;
+        if(!previous) return;
+        Point delta{p.x-previous->x,p.y-previous->y};
+        auto home=desk::homeCrossing(r,cellOf(h),p,delta);
+        auto edge=home?home:desk::outward(r,p,delta);
+        if(edge && !r.contains(desk::adjacent(p,*edge))){
+            pointerHost=int(i);
+            if(!crossPanel(int(i),p,*edge) && home) returnThroughEdge(int(i),p,*edge);
+        }
+        return;
+    }
+}
+void motion(Point delta){
+    RECT clipNow{};
+    if(tour || probe || !enabled() || (!delta.x && !delta.y) || externalClip(clipNow)){pressure.reset();return;}
+    Point p=cursor();
+    if(!nativeTravel && pointerHost>=0){
+        const auto& h=hosts[pointerHost];
+        if(auto edge=desk::homeCrossing(effective(h).rect,cellOf(h),p,delta)){
+            if(!crossPanel(pointerHost,p,*edge)) returnThroughEdge(pointerHost,p,*edge);
+            return;
+        }
+    }
+    int index=-1;
+    if(nativeTravel){
+        for(size_t i=0;i<hosts.size();++i) if(hosts[i].d.rect.contains(p)){index=int(i);break;}
+    }else index=locate(p);
+    if(index<0){
+        if(pointerHost<0) return;
+        index=pointerHost;
+        // An extended virtual display can occupy a gap inside the physical
+        // bounding box. Keep counting outward motion at the last visible edge.
+        p=effective(hosts[index]).rect.clamp(p);
+        SetCursorPos(p.x,p.y);
+    }
     auto& h=hosts[index];
-    RECT clipNow{};GetClipCursor(&clipNow);
+    const auto r=effective(h).rect;
+    if(!r.contains(p)){place(index,onPage(h,p));return;}
     if(index!=pointerHost || !ownsClip || !EqualRect(&clipNow,&owned)){pointerHost=index;fence();pressure.reset();}
     if(h.pending) return;
-    const auto r=effective(h).rect;
-    if(!r.contains(p)){place(index,desk::relocate(p,h.d.rect,r));return;}
     auto e=desk::outward(r,p,delta);
     if(!e){pressure.reset();return;}
-    Point physical=desk::relocate(p,r,h.d.rect);
-    int next=desk::neighbor(geometry,physical,*e);
+    if(crossPanel(index,p,*e)) return;
     auto nextCell=desk::adjacent(cellOf(h),*e);
-    // From a virtual page, the route home (or to an existing adjacent page) takes priority.
-    bool pageRoute=h.shown && (nextCell==Point{} || forCell(h,nextCell));
-    if(next>=0 && nativeTravel){pressure.reset();return;}
-    if(next>=0 && !pageRoute){
-        Point crossed=desk::adjacent(physical,*e);
-        place(next,desk::relocate(crossed,hosts[next].d.rect,effective(hosts[next]).rect));return;
-    }
     int distance=(*e==Edge::left || *e==Edge::right)?std::abs(delta.x):std::abs(delta.y);
     if(!pressure.push(*e,distance,GetTickCount64(),threshold)) return;
-    auto land=desk::landing(physical,h.d.rect,*e);
+    auto land=desk::landing(onPanel(h,p),h.d.rect,*e);
     activate(index,nextCell,{land.x-h.d.rect.left,land.y-h.d.rect.top});
 }
 bool setup(){
@@ -378,6 +462,75 @@ std::wstring location(Point p){
     if(p.y) s+=std::to_wstring(std::abs(p.y))+(p.y<0?L" above":L" below");
     return s;
 }
+std::wstring panelLabel(const Display& d){
+    auto number=d.device.substr(d.device.find_last_of(L'\\')+1);
+    return number+L"  "+d.name;
+}
+bool exposedSide(Rect r,Edge edge){
+    bool vertical=edge==Edge::left || edge==Edge::right;
+    Point p{edge==Edge::right?r.right-1:r.left,edge==Edge::bottom?r.bottom-1:r.top};
+    for(int i=0;i<(vertical?r.height():r.width());++i){
+        if(desk::neighbor(geometry,p,edge)<0) return true;
+        if(vertical) ++p.y;else ++p.x;
+    }
+    return false;
+}
+HMENU positionMenu(){
+    HMENU positions=CreatePopupMenu();
+    positionChoices.clear();
+    for(const auto& v:virtuals){
+        HMENU panelMenu=CreatePopupMenu();
+        std::wstring current=L"Unassigned";
+        for(const auto& h:hosts){
+            HMENU sides=CreatePopupMenu();
+            for(auto [edge,label]:{std::pair{Edge::top,L"Above"},std::pair{Edge::bottom,L"Below"},
+                                  std::pair{Edge::left,L"Left"},std::pair{Edge::right,L"Right"}}){
+                Point cell=desk::step(edge);
+                auto occupant=forCell(h,cell);
+                UINT flags=MF_STRING;
+                std::wstring caption=label;
+                if(occupant && occupant->key==v.key) flags|=MF_CHECKED;
+                else if(occupant){flags|=MF_GRAYED;caption+=L" (occupied)";}
+                if(!(flags&MF_GRAYED) && !exposedSide(h.d.rect,edge)) caption+=L" (open from monitor menu)";
+                AppendMenuW(sides,flags,firstPositionCommand+positionChoices.size(),caption.c_str());
+                positionChoices.push_back({h.d.key,v.key,cell});
+            }
+            for(const auto& p:pages) if(p.source==v.key && p.host==h.d.key)
+                current=panelLabel(h.d)+L", "+location(p.cell);
+            AppendMenuW(panelMenu,MF_POPUP,reinterpret_cast<UINT_PTR>(sides),panelLabel(h.d).c_str());
+        }
+        AppendMenuW(panelMenu,MF_SEPARATOR,0,nullptr);
+        AppendMenuW(panelMenu,MF_STRING|(current==L"Unassigned"?MF_GRAYED:0),
+                    firstPositionCommand+positionChoices.size(),L"Clear this assignment");
+        positionChoices.push_back({L"",v.key,{}});
+        auto label=v.device.substr(v.device.find_last_of(L'\\')+1)+L"  ·  "+current;
+        AppendMenuW(positions,MF_POPUP,reinterpret_cast<UINT_PTR>(panelMenu),label.c_str());
+    }
+    return positions;
+}
+bool setPosition(const Page& choice){
+    if(!source(choice.source)) return false;
+    if(!choice.host.empty()){
+        auto host=std::find_if(hosts.begin(),hosts.end(),[&](auto& h){return h.d.key==choice.host;});
+        if(host==hosts.end()) return false;
+        auto occupant=forCell(*host,choice.cell);
+        if(occupant && occupant->key!=choice.source) return false;
+    }
+    auto key=hashKey(choice.source);
+    auto value=hashKey(choice.host)+L" "+std::to_wstring(choice.cell.x)+L" "+std::to_wstring(choice.cell.y);
+    if(!WritePrivateProfileStringW(L"Pages",key.c_str(),choice.host.empty()?nullptr:value.c_str(),ini.c_str())){
+        problem=L"Windows could not save the page position. "+winError(GetLastError());
+        notify(problem);return false;
+    }
+    for(size_t i=0;i<hosts.size();++i){
+        auto& h=hosts[i];
+        if(h.pending && h.pending->source==choice.source) h.pending.reset();
+        if(h.shown && h.shown->source==choice.source){
+            auto p=onPanel(h,cursor());back(int(i),{p.x-h.d.rect.left,p.y-h.d.rect.top});
+        }
+    }
+    readPages();return true;
+}
 std::wstring details(){
     std::wostringstream s;s<<std::fixed<<std::setprecision(2);
     s<<L"Physical displays  "<<hosts.size()<<L" / 3\nVirtual displays  "<<virtuals.size()<<L"\n\n";
@@ -401,13 +554,13 @@ void setPaused(bool value){
 int dialog(const std::wstring& text,const wchar_t* title,UINT flags){
     Point before=cursor();
     int idx=locate(before);
-    const bool previous=menuUp;menuUp=true;releaseClip();
+    const bool previous=menuUp;menuUp=true;guardOutputs();releaseClip();
     if(idx>=0){
-        auto point=desk::relocate(before,effective(hosts[idx]).rect,hosts[idx].d.rect);
+        auto point=onPanel(hosts[idx],before);
         SetCursorPos(point.x,point.y);
     }
     int answer=MessageBoxW(idx>=0 && hosts[idx].shown?hosts[idx].shown->window:nullptr,text.c_str(),title,flags|MB_TOPMOST);
-    menuUp=previous;
+    menuUp=previous;guardOutputs();
     if(idx>=0 && idx<int(hosts.size()) && enabled()) place(idx,before);
     return answer;
 }
@@ -469,8 +622,8 @@ void pollDisplaySetup(){
 void menu(){
     if(menuUp) return;
     Point opened=cursor();int origin=locate(opened);
-    if(origin>=0 && hosts[origin].shown) opened=desk::relocate(opened,effective(hosts[origin]).rect,hosts[origin].d.rect);
-    menuUp=true;releaseClip();
+    if(origin>=0 && hosts[origin].shown) opened=onPanel(hosts[origin],opened);
+    menuUp=true;guardOutputs();releaseClip();
     if(origin>=0 && hosts[origin].shown) SetCursorPos(opened.x,opened.y);
     // Menus belong to the physical tray; projection windows themselves never take focus.
     HMENU m=CreatePopupMenu();
@@ -480,7 +633,11 @@ void menu(){
     };
     add(demoCommand,tour?L"Stop product demo":demoSetupDeadline?L"Cancel pending demo":L"Run product demo");
     add(goHome,L"Return all panels home   Ctrl+Alt+Home");
-    add(pauseNav,paused?L"Resume edge navigation":L"Pause edge navigation");
+    std::wstring pauseLabel=paused?L"Resume edge navigation":L"Pause edge navigation";
+    if(pauseShortcut) pauseLabel+=L"   Ctrl+Alt+End";
+    add(pauseNav,pauseLabel.c_str());
+    AppendMenuW(m,MF_POPUP|(tour || virtuals.empty()?MF_GRAYED:0),
+                reinterpret_cast<UINT_PTR>(positionMenu()),L"Set page positions");
     choices.clear();
     for(size_t i=0;i<hosts.size();i++){
         HMENU sub=CreatePopupMenu();
@@ -504,14 +661,16 @@ void menu(){
     AppendMenuW(m,MF_SEPARATOR,0,nullptr);add(quitApp,L"Exit EdgeMonitor");
     SetForegroundWindow(controller);
     int cmd=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON|TPM_NONOTIFY,opened.x,opened.y,0,controller,nullptr);
-    DestroyMenu(m);PostMessageW(controller,WM_NULL,0,0);menuUp=false;
+    DestroyMenu(m);PostMessageW(controller,WM_NULL,0,0);menuUp=false;guardOutputs();
     if(origin>=0 && origin<int(hosts.size()) && hosts[origin].shown){
-        auto p=desk::relocate(opened,hosts[origin].d.rect,effective(hosts[origin]).rect);
+        auto p=onPage(hosts[origin],opened);
         SetCursorPos(p.x,p.y);
     }
-    if(cmd>=selectPage && size_t(cmd-selectPage)<choices.size()){
+    if(cmd>=int(firstPositionCommand) && size_t(cmd-firstPositionCommand)<positionChoices.size()){
+        setPosition(positionChoices[cmd-firstPositionCommand]);
+    }else if(cmd>=selectPage && size_t(cmd-selectPage)<choices.size()){
         auto [i,cell]=choices[cmd-selectPage];auto r=hosts[i].d.rect;
-        place(i,{effective(hosts[i]).rect.left+r.width()/2,effective(hosts[i]).rect.top+r.height()/2});
+        place(i,onPage(hosts[i],{r.left+r.width()/2,r.top+r.height()/2}));
         activate(i,cell,{r.width()/2,r.height()/2});
     }else switch(cmd){
         case demoCommand: if(tour || demoSetupDeadline) homes();else PostMessageW(controller,launchDemo,0,0);break;
@@ -558,7 +717,15 @@ void drawProbe(){
                     <<L"Captured frames submitted: "<<(render.frameCount()-probeBase)/duration<<L" frames/s\n"
                     <<render.patternResult()<<L"\n"<<render.stats();
                 result=out.str();probe.reset();
-                if(tour) tour->measurement=result;
+                if(tour){
+                    std::wostringstream summary;
+                    summary<<std::fixed<<std::setprecision(1)
+                           <<L"Panel       "<<h.d.hz<<L" Hz\r\n"
+                           <<L"Source      "<<generated/duration<<L" frames/s\r\n"
+                           <<L"Submitted   "<<(render.frameCount()-probeBase)/duration<<L" frames/s\r\n\r\n"
+                           <<render.patternResult();
+                    tour->measurement=summary.str();
+                }
                 else dialog(result,L"EdgeMonitor video test",MB_OK);
             }
         }
@@ -567,6 +734,20 @@ void drawProbe(){
     probe.reset();
 }
 void health(){
+    if(nativeTravel && enabled() && ownsClip && pointerHost>=0 && !externalClip()){
+        // Absolute input and programmatic pointer moves may not produce a
+        // relative mouse packet. Recover a pointer that landed on a hidden output.
+        auto p=cursor();
+        auto host=std::find_if(hosts.begin(),hosts.end(),[&](const Host& h){return h.d.rect.contains(p);});
+        if(host==hosts.end()){
+            auto visible=hosts[pointerHost].d.rect.clamp(p);
+            SetCursorPos(visible.x,visible.y);
+        }else if(host->shown){
+            place(int(host-hosts.begin()),onPage(*host,p));
+        }else if(pointerHost!=int(host-hosts.begin())){
+            pointerHost=int(host-hosts.begin());fence();pressure.reset();
+        }
+    }
     if(probe && GetTickCount64()-probeStart>7500){
         probe.reset();problem=L"The test source stopped receiving presentation events.";notify(problem);
     }
@@ -576,7 +757,7 @@ void health(){
 }
 LRESULT CALLBACK outputProc(HWND w,UINT m,WPARAM a,LPARAM b){
     if(m==WM_MOUSEACTIVATE) return MA_NOACTIVATE;
-    if(m==WM_ERASEBKGND) return 1;
+    if(m==WM_ERASEBKGND){RECT r{};GetClientRect(w,&r);FillRect(reinterpret_cast<HDC>(a),&r,static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));return 1;}
     return DefWindowProcW(w,m,a,b);
 }
 LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
@@ -597,7 +778,8 @@ LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
     case captureClosed: closed(static_cast<UINT>(a));return 0;
     case frameAvailable: frame(static_cast<UINT>(a));return 0;
     case trayEvent: if(b==WM_RBUTTONUP || b==WM_LBUTTONUP) menu();return 0;
-    case WM_HOTKEY: if(a==1){homes();notify(L"All panels are home.");}else if(a==2) menu();return 0;
+    case WM_HOTKEY: if(a==1){homes();notify(L"All panels are home.");}else if(a==2) menu();
+        else if(a==3){if(menuUp) EndMenu();setPaused(!paused);}return 0;
     case WM_DISPLAYCHANGE: if(ready) SetTimer(w,rescanTimer,350,nullptr);return 0;
     case WM_WTSSESSION_CHANGE:
         if(a==WTS_SESSION_LOCK){suspended=true;homes();}
@@ -606,13 +788,16 @@ LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
         if(a==PBT_APMSUSPEND){suspended=true;homes();}
         if(a==PBT_APMRESUMEAUTOMATIC || a==PBT_APMRESUMESUSPEND){suspended=false;SetTimer(w,rescanTimer,500,nullptr);}return TRUE;
     case WM_TIMER:
+        if(a>=firstPresentTimer){frame(static_cast<UINT>(a-firstPresentTimer));return 0;}
         if(menuUp) return 0;
         if(a==rescanTimer){KillTimer(w,rescanTimer);scan();}
-        if(a==healthTimer){pollDisplaySetup();health();advanceTour();}return 0;
+        if(a==healthTimer){pollDisplaySetup();health();}
+        if(a==tourTimer) advanceTour();
+        return 0;
     case WM_ENDSESSION: if(a) homes();return 0;
     case WM_DESTROY: ready=false;suspended=true;homes();Shell_NotifyIconW(NIM_DELETE,&tray);
         if(installer){CloseHandle(installer);installer=nullptr;}
-        UnregisterHotKey(w,1);UnregisterHotKey(w,2);WTSUnRegisterSessionNotification(w);PostQuitMessage(0);return 0;
+        UnregisterHotKey(w,1);UnregisterHotKey(w,2);UnregisterHotKey(w,3);WTSUnRegisterSessionNotification(w);PostQuitMessage(0);return 0;
     }
     return DefWindowProcW(w,m,a,b);
 }
@@ -647,6 +832,7 @@ int WINAPI wWinMain(HINSTANCE app,HINSTANCE,LPWSTR args,int){
     RAWINPUTDEVICE mouse{1,2,RIDEV_INPUTSINK,controller};
     if(!RegisterRawInputDevices(&mouse,1,sizeof(mouse))){MessageBoxW(nullptr,L"Windows could not register mouse input.",L"EdgeMonitor",MB_ICONERROR);DestroyWindow(controller);return 1;}
     if(!RegisterHotKey(controller,1,MOD_CONTROL|MOD_ALT|MOD_NOREPEAT,VK_HOME)) problem=L"Another app owns Ctrl+Alt+Home. Use the tray menu to return home.";
+    pauseShortcut=RegisterHotKey(controller,3,MOD_CONTROL|MOD_ALT|MOD_NOREPEAT,VK_END)!=FALSE;
     if(!RegisterHotKey(controller,2,MOD_CONTROL|MOD_ALT|MOD_NOREPEAT,'M')){
         if(RegisterHotKey(controller,2,MOD_CONTROL|MOD_ALT|MOD_SHIFT|MOD_NOREPEAT,'M'))
             controlsHint=L"Ctrl+Alt+M is in use. Ctrl+Alt+Shift+M opens controls.";
@@ -654,20 +840,32 @@ int WINAPI wWinMain(HINSTANCE app,HINSTANCE,LPWSTR args,int){
     }
     WTSRegisterSessionNotification(controller,NOTIFY_FOR_THIS_SESSION);SetTimer(controller,healthTimer,500,nullptr);
     ready=true;scan();
+    if(pointerGuard::start()) SetPropW(controller,L"EdgeMonitor.HiddenOutputGuard",reinterpret_cast<HANDLE>(1));
+    else {problem=L"Windows could not start the hidden-output mouse guard.";notify(problem);}
     if(demoRequested) PostMessageW(controller,launchDemo,0,0);
     else if(virtuals.empty()) requestDisplaySetup(false);
-    else notify(L"Ctrl+Alt+Home returns home. "+controlsHint);
+    else if(std::wstring(args)!=L"--quiet-start") notify(L"Ctrl+Alt+Home returns home. "+controlsHint);
     MSG msg{};bool running=true;
+    ULONGLONG nextCursorSample=0;
     while(running){
         HANDLE pacing=probe?probe->event():nullptr;
-        auto wait=MsgWaitForMultipleObjectsEx(pacing?1:0,pacing?&pacing:nullptr,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+        // The shell can own input at the taskbar. Sample the actual pointer even
+        // when there are no further relative packets or capture notifications.
+        auto now=GetTickCount64();
+        DWORD timeout=watchPageCursor()?DWORD(nextCursorSample>now?nextCursorSample-now:0):INFINITE;
+        auto wait=MsgWaitForMultipleObjectsEx(pacing?1:0,pacing?&pacing:nullptr,timeout,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
         if(wait==WAIT_FAILED) break;
         if(pacing && wait==WAIT_OBJECT_0) drawProbe();
         for(int batch=0;batch<(probe?1:128) && PeekMessageW(&msg,nullptr,0,0,PM_REMOVE);batch++){
             if(msg.message==WM_QUIT){running=false;break;}
             TranslateMessage(&msg);DispatchMessageW(&msg);
         }
+        now=GetTickCount64();
+        if(running && now>=nextCursorSample && watchPageCursor()){
+            samplePageCursor();
+            nextCursorSample=now+16;
+        }
     }
     if(IsWindow(controller)) DestroyWindow(controller);
-    RoUninitialize();CloseHandle(mutex);return 0;
+    pointerGuard::stop();RoUninitialize();CloseHandle(mutex);return 0;
 }
