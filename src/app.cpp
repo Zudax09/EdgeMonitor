@@ -76,6 +76,7 @@ struct Tour {
     Point cell{0,-1};
     int anchor=0;
     size_t typed=0;
+    bool firstTrip=true;
     TourStage stage=TourStage::introduction;
     ULONGLONG started=0, deadline=0;
     explicit Tour(HINSTANCE app):homeDesk(app,Showcase::Kind::home),pageDesk(app,Showcase::Kind::page),workspace(app,Showcase::Kind::notes){}

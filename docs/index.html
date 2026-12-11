@@ -113,12 +113,12 @@
               /></noscript>
             </div>
             <div class="diagram-caption">
-              <strong id="stage-title">Three physical monitors</strong>
-              <span id="stage-copy">Follow the pointer through the left edge into Mixer.</span>
+              <strong id="stage-title">Drag the note up</strong>
+              <span id="stage-copy">Hold its title bar and cross the center monitor’s top edge.</span>
             </div>
             <div class="desk-buttons" aria-label="Desk animation controls">
               <button id="tour-pause" type="button">Pause</button>
-              <input id="tour-time" type="range" min="0" max="37.79" step="0.01" value="0" aria-label="Desk animation position">
+              <input id="tour-time" type="range" min="0" max="33.49" step="0.01" value="0" aria-label="Desk animation position">
               <button id="tour-next" type="button" aria-label="Next desk scene">Next <span aria-hidden="true">→</span></button>
             </div>
           </section>
@@ -130,11 +130,10 @@
             <p class="kicker inky">
               <span class="short-line"></span>On the desktop
             </p>
-            <h2 id="demo-title">Watch a <br />real run.</h2>
+            <h2 id="demo-title">Watch the <br />whole desk.</h2>
             <p>
-              Follow one window through the top edge of a real Windows desktop.
-              It stays on its virtual page when the physical panel goes home.
-              Watch where it reappears on the return trip.
+              Follow the field note off the center monitor and straight back home.
+              Keep an eye on the other two monitors as the note crosses both ways.
             </p>
             <p class="demo-instruction">
               On your PC, open EdgeMonitor’s tray menu and choose
@@ -143,13 +142,20 @@
           </div>
           <figure class="recording">
             <div class="film-frame">
-              <video id="demo-media" controls playsinline muted preload="metadata" poster="assets/demo-poster.png" aria-label="EdgeMonitor window moving through the top edge and returning on Windows">
-                <source src="assets/demo.mp4" type="video/mp4">
-                <a href="assets/demo.mp4">Open the Windows recording</a>
+              <video id="demo-media" controls playsinline muted preload="metadata" poster="assets/three-monitor-poster.png" aria-label="Three-monitor animation showing the note dragged out and back with the mouse">
+                <source src="assets/three-monitor-desk.mp4" type="video/mp4">
+                <a href="assets/three-monitor-desk.mp4">Open the three-monitor video</a>
               </video>
             </div>
-            <figcaption><span class="mono">Recorded on Windows</span><a href="assets/demo.mp4" download>Download clip ↓</a></figcaption>
+            <figcaption><span class="mono">Three-monitor walkthrough</span><a href="assets/three-monitor-desk.mp4" download>Download video ↓</a></figcaption>
           </figure>
+          <details class="native-recording">
+            <summary>Watch the same round trip in the Windows app</summary>
+            <video controls playsinline muted preload="none" poster="assets/demo-poster.png" aria-label="Installed Windows walkthrough carrying a window onto the virtual page and back home">
+              <source src="assets/demo.mp4" type="video/mp4">
+              <a href="assets/demo.mp4">Open the Windows recording</a>
+            </video>
+          </details>
         </div>
       </section>
       <section class="setup section" id="setup" aria-labelledby="setup-title">

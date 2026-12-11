@@ -1,12 +1,12 @@
 # EdgeMonitor
 
-Push past the top of your center monitor and carry a window onto the page above it. The window stays there when you come home. Your left and right monitors keep their own desktops.
+Grab a window by its title bar and drag it through the top edge of your center monitor. Keep holding, pull it back through the bottom edge, and release it on your home desktop. Your left and right monitors keep their own desktops.
 
 **[Download for Windows 11 x64](docs/downloads/EdgeMonitor-Windows-x64.zip?raw=1)** · [Explore the interactive desk](https://zudax09.github.io/EdgeMonitor/) · [Build from source](BUILD.md)
 
-[![Animated three-monitor desk. Five virtual pages surround two landscape monitors and a portrait monitor. The pointer carries a field note through the center monitor’s top edge, returns home, and revisits it.](media/three-monitor-desk.gif)](https://zudax09.github.io/EdgeMonitor/)
+[![Three-monitor desk. The pointer drags a field note up to the purple virtual page and straight back down onto the center monitor, holding the title bar both ways.](media/three-monitor-desk.gif)](https://zudax09.github.io/EdgeMonitor/)
 
-The solid frames are physical monitors. The dashed frames show five possible virtual page positions. Watch the center monitor and the purple **Notes** page as the field note crosses the edge. When **Ctrl+Alt+Home** appears, the note stays on Notes. [Pause or step through the interactive desk](https://zudax09.github.io/EdgeMonitor/)
+Watch the center monitor and the purple **Notes** page. On the first trip the pointer carries the note both ways. On the second it lets go on Notes, comes home empty-handed, then goes back for the note. Solid frames are physical monitors. Dashed frames are virtual pages. [Pause or step through the desk](https://zudax09.github.io/EdgeMonitor/) · [Watch the three-monitor video](https://zudax09.github.io/EdgeMonitor/assets/three-monitor-desk.mp4)
 
 ## Set up your desk
 
@@ -35,9 +35,9 @@ In this example, **2** is the center monitor. The display numbers on your PC may
 
 ### 3. Try the gesture
 
-On the center monitor’s home desktop, aim at an exposed part of the top edge. **Keep moving the mouse upward after the pointer reaches the edge.** Only the center monitor switches. Press **Ctrl+Alt+Home** to return all monitors home.
+Grab a disposable window by its title bar on the center desktop. Aim for an exposed part of the top edge and **keep moving upward after the pointer reaches the edge**. When the page above opens, keep the button down and move the window into view. Now drag down through that page’s bottom edge. Release the button once the window is back on your center desktop.
 
-Try it again while holding a disposable window by its title bar. Release it on the virtual page, return home, then push through the same edge to find it again. Moving across a shared border still takes the pointer to the neighboring physical monitor.
+To leave a window on the virtual page, release the title bar there first. Bring just the pointer back down through the edge. Next time you push up, the window is still there. Moving across a shared physical border still takes the pointer to the neighboring monitor.
 
 ## Tray menu guide
 

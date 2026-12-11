@@ -15,7 +15,7 @@ For two 1920 × 1080 landscape panels and a centered 1080 × 1920 portrait panel
 
 Product demo
 
-Double-click Run demo.cmd or choose Run product demo from the controls. The demo moves its own window onto a virtual page, returns home, revisits the page and runs the five-second video test. Stop demo or Ctrl+Alt+Home ends the tour.
+Double-click Run demo.cmd or choose Run product demo from the controls. Watch the window go through the top edge and come straight back through the bottom edge, with the title bar held the whole way. The demo then leaves a note on its page, revisits it and runs the five-second video test. Stop demo or Ctrl+Alt+Home ends the tour.
 
 Controls
 

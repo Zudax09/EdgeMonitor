@@ -23,39 +23,52 @@
   // Coordinates are fractions of the current desktop. A virtual entry wraps
   // to the opposite edge; physical neighbors meet at the same desk height.
   const legs = [
-    // end time, physical host, displayed page, from, to, Home shortcut
-    [1.7, 0, "home", [0.58, 0.55], [0, 0.54]],
-    [4.1, 0, "mixer", [1, 0.54], [0.51, 0.45]],
-    [5.8, 0, "home", [0.51, 0.45], [0.49, 0], true],
-    [7.9, 0, "timeline", [0.49, 1], [1, 0.53]],
-    [10.4, 1, "home", [0, 0.53], [0.48, 0.45]],
-    [11.9, 1, "home", [0.48, 0.45], [0.5, 0]],
-    [14.4, 1, "notes", [0.5, 1], [0.52, 0.47]],
-    [15.6, 1, "notes", [0.52, 0.47], [0.61, 0.39]],
-    [17.4, 1, "home", [0.61, 0.39], [0.55, 0], true],
-    [19.6, 1, "notes", [0.55, 1], [0.52, 0.47]],
-    [21.3, 1, "notes", [0.52, 0.47], [0.55, 1]],
-    [22.8, 1, "home", [0.55, 0], [0.48, 0.45]],
-    [24.4, 1, "home", [0.48, 0.45], [1, 0.5]],
-    [26.0, 2, "home", [0, 0.5], [0.52, 0]],
-    [28.3, 2, "levels", [0.52, 1], [0.57, 0.39]],
-    [30.0, 2, "home", [0.57, 0.39], [1, 0.47], true],
-    [32.6, 2, "palette", [0, 0.47], [0.53, 0.5]],
-    [34.4, 2, "home", [0.53, 0.5], [0, 0.5], true],
-    [36.5, 1, "home", [1, 0.5], [0, 0.54]],
-    [37.8, 0, "home", [1, 0.54], [0.58, 0.55]],
+    // End time, physical host, displayed page, pointer endpoints, optional action.
+    [0.95, 1, "home", [0.48, 0.45], [0.50, 0], "carry"],
+    [2.00, 1, "notes", [0.50, 1], [0.53, 0.49], "carry"],
+    [3.05, 1, "notes", [0.53, 0.49], [0.52, 1], "carry"],
+    [4.20, 1, "home", [0.52, 0], [0.48, 0.45], "carry"],
+    [4.85, 1, "home", [0.48, 0.45], [0.48, 0.45]],
+    [6.00, 1, "home", [0.48, 0.45], [0.50, 0], "carry"],
+    [7.15, 1, "notes", [0.50, 1], [0.52, 0.47], "carry"],
+    [8.40, 1, "notes", [0.52, 0.47], [0.61, 1]],
+    [9.40, 1, "home", [0.61, 0], [0.65, 0.36]],
+    [10.30, 1, "home", [0.65, 0.36], [0.54, 0]],
+    [11.50, 1, "notes", [0.54, 1], [0.52, 0.47]],
+    [12.65, 1, "notes", [0.52, 0.47], [0.54, 1], "carry"],
+    [13.80, 1, "home", [0.54, 0], [0.48, 0.45], "carry"],
+    [15.00, 1, "home", [0.48, 0.45], [0, 0.50]],
+    [16.20, 0, "home", [1, 0.50], [0.55, 0]],
+    [17.45, 0, "timeline", [0.55, 1], [0.50, 0.47]],
+    [18.60, 0, "timeline", [0.50, 0.47], [0.38, 1]],
+    [20.00, 0, "home", [0.38, 0], [0, 0.51]],
+    [21.10, 0, "mixer", [1, 0.51], [0.45, 0.45]],
+    [22.25, 0, "mixer", [0.45, 0.45], [1, 0.50]],
+    [24.00, 1, "home", [0, 0.50], [1, 0.50]],
+    [25.35, 2, "home", [0, 0.50], [0.52, 0]],
+    [26.55, 2, "levels", [0.52, 1], [0.56, 0.44]],
+    [27.75, 2, "levels", [0.56, 0.44], [0.61, 1]],
+    [29.00, 2, "home", [0.61, 0], [1, 0.50]],
+    [30.50, 2, "palette", [0, 0.50], [0.53, 0.49]],
+    [32.00, 2, "home", [0.53, 0.49], [0, 0.50], "reset"],
+    [33.50, 1, "home", [1, 0.50], [0.48, 0.45]],
   ];
   const duration = legs.at(-1)[0];
-  let start = 0,
-    desktops = hosts.map(() => "home"),
-    lastHome = -10;
-  const track = legs.map(([end, host, page, from, to, home]) => {
-    if (home) {
+  // One continuous rectangle straddles Home (y=0..1) and Notes (y=-1..0).
+  const grabPosition = (pointer, page) => [
+    pointer[0] - 0.18, pointer[1] - 0.05 - (page === "notes" ? 1 : 0)
+  ];
+  let start = 0, desktops = hosts.map(() => "home"), lastHome = -10;
+  let restingNote = grabPosition(legs[0][3], "home");
+  const track = legs.map(([end, host, page, from, to, action]) => {
+    if (action === "reset") {
       desktops = hosts.map(() => "home");
       lastHome = start;
     }
     desktops[host] = page;
-    const leg = { start, end, host, page, from, to, desktops: [...desktops], lastHome };
+    const held = action === "carry";
+    const leg = { start, end, host, page, from, to, desktops: [...desktops], lastHome, held, restingNote };
+    if (held) restingNote = grabPosition(to, page);
     start = end;
     return leg;
   });
@@ -71,34 +84,18 @@
     next.entry = leg.exit;
   });
   const chapters = [
-    [0, 0.5, "Three physical monitors", "Follow the pointer through the left edge into Mixer."],
-    [1.7, 2.8, "Mixer on the left", "The left monitor and its virtual page share one pointer."],
-    [4.1, 4.6, "Return home", "The shortcut brings every physical monitor home."],
-    [5.8, 7, "Timeline above the left", "The left monitor opens Timeline. Move across to the center."],
-    [
-      7.9,
-      9,
-      "Cross the shared border",
-      "Timeline stays on the left as the pointer reaches the field note.",
-    ],
-    [10.4, 12.6, "Carry the note up", "Follow its title bar through the center monitor’s top edge."],
-    [15.6, 16.1, "Return home", "The field note stays on the purple Notes page."],
-    [17.4, 18.8, "Revisit Notes", "The same note is waiting where you left it."],
-    [
-      19.6,
-      21.6,
-      "Bring the note back",
-      "Drag through the lower edge to return it to the center desktop.",
-    ],
-    [
-      24.4,
-      26.9,
-      "Levels above the right",
-      "Move through the portrait monitor’s top edge to open Levels.",
-    ],
-    [28.3, 28.8, "Return home", "The portrait monitor is back on its home desktop."],
-    [30, 31.2, "Palette on the right", "The portrait monitor now shows the page beyond its right edge."],
-    [32.6, 33.2, "Back across the desk", "Return home, then cross both shared borders."],
+    [0, 0.50, "Drag the note up", "Hold its title bar and cross the center monitor’s top edge."],
+    [2, 2.65, "Drag it back home", "Keep holding. Pull down through the purple page’s bottom edge."],
+    [4.20, 4.45, "Back on the center monitor", "Release the mouse. Both neighboring desktops stayed put."],
+    [4.85, 6.50, "Leave the note on its page", "Drag up again. This time, let go on Notes."],
+    [7.15, 8.65, "Come home with just the pointer", "Cross the bottom edge. The note stays on the purple page."],
+    [9.40, 10.90, "Pick it up again", "Push up through the center edge to revisit the same note."],
+    [11.50, 12.95, "Bring the note back", "Grab the title bar and drag down to your home desktop."],
+    [13.80, 16.85, "Timeline above the left", "Cross the shared border. Push up to see Timeline, then down to return."],
+    [18.60, 20.55, "Mixer on the left", "Push through the outer left edge. Mixer stays open as you move right."],
+    [22.25, 26.00, "Levels above the right", "Cross the desk and move up through the portrait monitor’s top edge."],
+    [27.75, 29.75, "Palette on the right", "Move through the portrait monitor’s outer right edge."],
+    [30.50, 31.05, "Optional: reset the whole desk", "With two pages open, Ctrl+Alt+Home returns every panel at once."],
   ];
   scrub.max = String(duration - 0.01);
   function state(t) {
@@ -112,13 +109,8 @@
         (leg.to[i] - v) * blend +
         span * (leg.entry[i] * u * (1 - u) * (1 - u) - leg.exit[i] * u * u * (1 - u)),
     );
-    const held = (t >= 10.4 && t < 14.4) || (t >= 19.6 && t < 22.8);
-    // Home occupies y=0..1. Notes occupies y=-1..0. Both screens clip
-    // the same moving rectangle, so its leading edge arrives before its tail.
-    let note = [0.3, 0.4];
-    if (held) note = [pointer[0] - 0.18, pointer[1] - 0.05 - (leg.page === "notes" ? 1 : 0)];
-    else if (t >= 14.4 && t < 19.6) note = [0.34, -0.58];
-    return { ...leg, pointer, held, note, keys: t - leg.lastHome < 1.45 };
+    const note = leg.held ? grabPosition(pointer, leg.page) : leg.restingNote;
+    return { ...leg, pointer, note, keys: t - leg.lastHome < 1.45 };
   }
 
   // All positions live in one desk map. The landscape monitors share a

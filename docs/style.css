@@ -717,7 +717,10 @@ footer {
 #tour-time:focus-visible {outline:2px solid #b8c0ff;outline-offset:2px}
 .diagram-caption {min-height:58px;align-content:center;padding-block:8px}
 .film-frame {padding:clamp(8px,1.2vw,18px)}
-.film-frame video {display:block;width:100%;aspect-ratio:16/9;background:#1a1c26}
+.film-frame video {display:block;width:100%;aspect-ratio:960/500;background:#1a1c26}
+.native-recording {grid-column:1/-1;font-size:15px}
+.native-recording summary {cursor:pointer;width:fit-content;font-weight:600}
+.native-recording video {display:block;width:min(100%,800px);margin-top:12px}
 .recording figcaption a {font-size:13px;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:480px){.desk-buttons {gap:9px}.diagram-caption {min-height:68px}}
 

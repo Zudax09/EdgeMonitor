@@ -20,4 +20,4 @@ The owner chose one enlarged three-monitor map for the homepage. Two landscape m
 
 Switch as soon as the pointer crosses an edge. Mirror the pointer on the physical monitor and its active virtual page. Highlight the current physical monitor and let the field note straddle the seam as it moves. When the tour uses the Home shortcut, show the actual **Ctrl+Alt+Home** keycaps. This five-page map illustrates possible positions. A fresh Windows installation supplies three virtual displays.
 
-Use continuous footage of a moving window for the Windows demonstration. The owner found the earlier sequence of changing text cards hard to follow. Keep pause, seek and step controls available and honor reduced-motion preferences.
+Lead both the three-monitor animation and the Windows walkthrough with one continuous held-window round trip. Show the drag back home within the first five seconds, before the persistence example or the video test. The interactive desk and its published recordings show the optional all-panels shortcut only once, at the end. Keep pause, seek and step controls available on the interactive desk and honor reduced-motion preferences.

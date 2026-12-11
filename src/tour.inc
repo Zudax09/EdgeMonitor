@@ -33,10 +33,10 @@ void startTour(){
         tour->host=host->d.key;
         tour->anchor=anchor;
         auto area=host->d.rect;
-        tour->homeDesk.showDesk(area,L"One window on the home desktop.");
+        tour->homeDesk.showDesk(area,L"Hold the title bar and drag up.");
         tour->workspace.prepareNotes(area);
         tour->workspace.slide(area,anchor,tour->workspace.centerY(area));
-        tour->wait(TourStage::introduction,1600);
+        tour->wait(TourStage::introduction,300);
         if(!SetTimer(controller,tourTimer,16,nullptr)) throw std::runtime_error("Cannot start the demo clock");
     }catch(const std::exception& e){tourError(wide(e.what()));}
 }
@@ -71,13 +71,12 @@ void advanceTour(){
         switch(tour->stage){
         case TourStage::introduction:
             if(!elapsed) return;
-            tour->homeDesk.caption(L"Moving through the top edge.");
+            tour->homeDesk.caption(L"Drag through the top edge.");
             note.grab(true);
-            tour->wait(TourStage::ascent,2500);
+            tour->wait(TourStage::ascent,1100);
             return;
         case TourStage::ascent:
-            // Leave a visible lip resting on the seam for the last quarter second.
-            slideNote(physical,note.centerY(physical),nearTop,std::min(1.0,progress*1.12));
+            slideNote(physical,note.centerY(physical),nearTop,progress);
             if(!elapsed) return;
             tour->wait(TourStage::opening,6500);
             activate(index,tour->cell,local);
@@ -98,7 +97,7 @@ void advanceTour(){
             }else{
                 tour->source=it->shown->source;
                 note.slide(page,tour->anchor,nearBottom);
-                tour->wait(TourStage::arrival,1900);
+                tour->wait(TourStage::arrival,1000);
             }
             return;
         }
@@ -106,6 +105,11 @@ void advanceTour(){
             if(!it->shown){tourError(L"The virtual page closed during the crossing.");return;}
             slideNote(page,nearBottom,note.centerY(page),progress);
             if(!elapsed) return;
+            if(tour->firstTrip){
+                tour->pageDesk.caption(L"Keep holding. Drag down through the lower edge.");
+                tour->wait(TourStage::leavePage,1200);
+                return;
+            }
             note.grab(false);
             tour->pageDesk.caption(L"Writing on the virtual desktop.");
             tour->wait(TourStage::writing,1100);
@@ -154,17 +158,23 @@ void advanceTour(){
             tour->wait(TourStage::leavePage,2000);
             return;
         case TourStage::leavePage:
-            slideNote(page,note.centerY(page),nearBottom,std::min(1.0,progress*1.12));
+            slideNote(page,note.centerY(page),nearBottom,progress);
             if(!elapsed) return;
-            tour->homeDesk.caption(L"The same window returns home.");
+            tour->homeDesk.caption(L"Back home with the same window. Mouse only.");
             back(index,local);
             note.slide(physical,tour->anchor,nearTop);
-            tour->wait(TourStage::enterHome,1800);
+            tour->wait(TourStage::enterHome,1050);
             return;
         case TourStage::enterHome:
             slideNote(physical,nearTop,note.centerY(physical),progress);
             if(!elapsed) return;
             note.grab(false);
+            if(tour->firstTrip){
+                tour->firstTrip=false;
+                tour->pageDesk.caption(L"The same window enters from below.");
+                tour->wait(TourStage::introduction,1400);
+                return;
+            }
             note.writeNote(tour->measurement);
             tour->homeDesk.caption(L"Live video test results. All panels are home.");
             tour->wait(TourStage::results,5500);

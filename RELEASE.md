@@ -1,12 +1,14 @@
-# EdgeMonitor 0.1.1 · First release
+# EdgeMonitor 0.1.2
 
 ## The workspace above your desk
 
-Start on your center monitor, carry a window through its top edge, and leave it on the page above. **Ctrl+Alt+Home** brings your physical desktops back. Revisit the page and you can pick up the same window, with its contents and position intact.
+Hold a window by its title bar. Drag up through the center monitor’s top edge, then down through the virtual page’s bottom edge. Release the window back on your home desktop. The other two monitors stay put.
 
-This release includes a native Windows app, the signed virtual display driver, source, and a hands-free product demo. The demo moves its own window to a virtual display and revisits it automatically. Doing the same thing with your own window uses the edge gesture. The tour finishes on the physical desktops. [Download the Windows package](docs/downloads/EdgeMonitor-Windows-x64.zip?raw=1)
+The three-monitor animation opens with that round trip. It then shows how to leave the note on its page and come back for it. The Windows walkthrough also carries its own window out and back before the persistence and video tests. [Watch the three-monitor video](https://zudax09.github.io/EdgeMonitor/assets/three-monitor-desk.mp4) · [Download for Windows](docs/downloads/EdgeMonitor-Windows-x64.zip?raw=1)
 
 ## Tested on Windows
+
+The installed 0.1.2 tour completed its first window crossing back onto the home desktop about four seconds after launch. Its five-second test on the 165.0 Hz center monitor measured 141.5 source and 83.0 submitted frames/s. All three SDR color samples matched and all three physical monitors reported Home after the tour.
 
 The original 0.1.0 checks used two 1920 × 1080 landscape panels and a 1080 × 1920 portrait panel to their right. Windows and EdgeMonitor both showed three physical and three extended virtual displays. A center-panel test carried a disposable Notepad window onto the upper page. Its text survived the trip home and back. The shared border into the portrait panel remained usable.
 
