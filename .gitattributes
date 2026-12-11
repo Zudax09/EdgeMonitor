@@ -11,5 +11,6 @@
 *.ico binary
 *.mp4 binary
 driver/** -text -whitespace
+licenses/llvm-mingw/** -text -whitespace
 docs/assets/fonts/OFL.txt -whitespace
 *.ttf binary

@@ -2,6 +2,8 @@
 
 Build with LLVM-MinGW 20261202 for x86_64 UCRT. The build script looks for the cross-compiler and resource compiler on PATH. Set CXX and WINDRES to use another installation. Run ./build.sh from this source folder. It produces package/EdgeMonitor.exe. Keep the driver folder from the distribution beside the executable when running setup.
 
+The package includes the runtime notices in `licenses/llvm-mingw/`. They are verbatim copies from the pinned LLVM-MinGW archive. The `COPYING*` files come from `x86_64-w64-mingw32/share/mingw32/` and `LLVM-LICENSE.txt` is the archive’s top-level `LICENSE.TXT`. Refresh these files when updating the toolchain.
+
 The upstream x64 driver archive is VirtualDisplayDriver-x64.Driver.Only.zip from release 26.12.3. Its published SHA-256 is 9238068c6288e05445381e7bfb111d71e1a554d44f5f9293d5156d181c83c066.
 
 Run the portable geometry tests with a C++20 compiler.

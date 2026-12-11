@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 712 426" width="712" height="426" role="img" aria-labelledby="title desc">
+  <title id="title">Example arrangement for three physical and three virtual displays</title>
+  <desc id="desc">Physical screens 1 and 2 sit side by side; portrait screen 3 is vertically centered on their right. Virtual landscape screens 5 and 4, then portrait screen 6, touch at corners in a staircase above and to the right of screen 3.</desc>
+  <style>
+    .physical { fill: #c5cfef; stroke: #7c91bf; stroke-width: 2 }
+    .virtual { fill: #363147; stroke: #c9b7ff; stroke-width: 2; stroke-dasharray: 5 4 }
+    text { font-family: 'Segoe UI', Arial, sans-serif }
+    .number { font-weight: 600; font-size: 29px; text-anchor: middle; dominant-baseline: central }
+    .key { fill: #eef0f8; font-size: 17px }
+  </style>
+  <rect width="712" height="426" rx="12" fill="#1a1c26"/>
+  <g transform="translate(30 28)">
+    <rect class="physical" x="0" y="0" width="23" height="15" rx="2"/>
+    <text class="key" x="34" y="14">Physical monitors</text>
+    <rect class="virtual" x="0" y="30" width="23" height="15" rx="2"/>
+    <text class="key" x="34" y="44">Virtual displays</text>
+  </g>
+  <g class="physical">
+    <rect x="36" y="304" width="120" height="68" rx="3"/>
+    <rect x="158" y="304" width="120" height="68" rx="3"/>
+    <rect x="280" y="278" width="68" height="120" rx="3"/>
+  </g>
+  <g class="number" fill="#202538">
+    <text x="96" y="338">1</text><text x="218" y="338">2</text><text x="314" y="338">3</text>
+  </g>
+  <g class="virtual">
+    <rect x="348" y="210" width="120" height="68" rx="3"/>
+    <rect x="468" y="142" width="120" height="68" rx="3"/>
+    <rect x="588" y="22" width="68" height="120" rx="3"/>
+  </g>
+  <g class="number" fill="#eee7ff">
+    <text x="408" y="244">5</text><text x="528" y="176">4</text><text x="622" y="82">6</text>
+  </g>
+  <path d="M 203 218 H 280 L 340 271" fill="none" stroke="#9da4b6" stroke-width="1.5"/>
+  <text x="36" y="223" fill="#d6d9e5" font-size="16">Minimize shared edge</text>
+</svg>

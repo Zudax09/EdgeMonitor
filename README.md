@@ -20,7 +20,7 @@ To open a page by pushing past the **top of your center monitor**, first enable 
 
 > **Known issue in 0.1.1:** When a virtual display shares a long edge with a physical monitor in Windows, ordinary mouse movement can accidentally take the pointer onto the virtual display. Until this is fixed, drag **only the virtual displays** into a diagonal staircase off an outside corner of your physical group, as shown below. Keep as little shared edge as Windows allows, then click **Apply**. This reduces the chance of an accidental crossing.
 
-![Windows Display Settings with physical monitors 1, 2 and 3 side by side. Virtual displays 5, 4 and 6 step diagonally up and right from the corner of monitor 3.](media/windows-display-layout.png)
+![Example display layout. Physical monitors 1 and 2 are landscape, with portrait monitor 3 on their right. Virtual displays 5, 4 and 6 step diagonally up and right from the corner of monitor 3.](media/display-layout.svg)
 
 In this example, **2** is the center monitor. The display numbers on your PC may differ.
 

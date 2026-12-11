@@ -47,7 +47,7 @@ Files and removal
 
 Preferences are kept in %LOCALAPPDATA%\EdgeMonitor\settings.ini. The driver uses its configured VDDPATH or C:\VirtualDisplayDriver\vdd_settings.xml. To remove the app, exit it and delete its extracted folder. To remove the virtual adapter as well, use Device Manager → Display adapters → Virtual Display Driver → Uninstall device. Other software using that adapter will lose its virtual displays.
 
-The source and build instructions are in Source. The upstream driver license is in driver/LICENSE.txt.
+The source and build instructions are in Source. The driver license is in driver/LICENSE.txt. The Windows runtime notices are in licenses/llvm-mingw/.
 
 Upstream Virtual Display Driver release 26.12.3
 https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/tag/26.12.3

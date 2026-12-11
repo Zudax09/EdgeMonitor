@@ -169,19 +169,6 @@ button:focus-visible {
   color: #c8ccdc;
   font-weight: 500;
 }
-.win-icon {
-  display: inline-block;
-  width: 13px;
-  height: 13px;
-  background:
-    linear-gradient(
-      to right,
-      transparent 6px,
-      var(--navy) 6px 7px,
-      transparent 7px
-    ),
-    linear-gradient(to bottom, #afb9fc 6px, var(--navy) 6px 7px, #afb9fc 7px);
-}
 h1,
 h2,
 h3,

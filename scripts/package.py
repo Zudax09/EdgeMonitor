@@ -28,6 +28,12 @@ def collect(executable):
     if binary[pe : pe + 6] != b"PE\0\0\x64\x86":
         raise ValueError(f"{executable} is not an x64 PE executable")
     files = {"EdgeMonitor.exe": binary}
+    for name in (
+        "COPYING", "COPYING.MinGW-w64.txt", "COPYING.MinGW-w64-runtime.txt",
+        "COPYING.winpthreads.txt", "COPYING.winstorecompat.txt", "LLVM-LICENSE.txt",
+    ):
+        notice = f"licenses/llvm-mingw/{name}"
+        files[notice] = (ROOT / notice).read_bytes()
     for name, digest in DRIVER_DIGESTS.items():
         data = (ROOT / "driver" / name).read_bytes()
         if hashlib.sha256(data).hexdigest() != digest:
