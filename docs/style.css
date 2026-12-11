@@ -274,7 +274,7 @@ h1 em {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 760 / 440;
+  aspect-ratio: 720 / 437;
 }
 .diagram-body noscript {
   position: absolute;
@@ -721,3 +721,15 @@ footer {
 .file-info a:hover {
   color: #fff;
 }
+
+
+/* Playback stays optional: both desk layouts follow one shared timeline. */
+.desk-buttons {display:flex;align-items:center;gap:12px}
+.desk-buttons button {min-width:66px}
+#tour-time {flex:1;min-width:30px;accent-color:#bac1fc;cursor:pointer;height:24px}
+#tour-time:focus-visible {outline:2px solid #b8c0ff;outline-offset:2px}
+.diagram-caption {min-height:58px;align-content:center;padding-block:8px}
+.film-frame {padding:clamp(8px,1.2vw,18px)}
+.film-frame video {display:block;width:100%;aspect-ratio:16/9;background:#1a1c26}
+.recording figcaption a {font-size:13px;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:480px){.desk-buttons {gap:9px}.diagram-caption {min-height:68px}}

@@ -2,16 +2,20 @@
 
 The demo lets a Windows user watch one panel change desktops, find the same demo window on a saved page, and read the result of a real capture test. A frame rate appears only after the probe supplies it. The installed tray control and direct launcher are the entry points.
 
-## Surface
+## Native demonstration
 
-The native showcase window looks like a field instrument. The two overlapping screen outlines identify EdgeMonitor. The stage label and six-segment strip track the ordered demonstration. A heading describes the current operation, followed by the observed display or test data. Full-width result lines keep units with their values. The footer always offers **Stop demo**.
+Keep one recognizable scratchpad in view as it moves. The physical desktop has a charcoal background. The page above has an indigo background. Both mark the edge where the scratchpad crosses. A hand on the title bar identifies the window being carried. When the user returns home, leave the note on its virtual display. A revisit reveals the same window and the text written there.
 
-Stage changes update the native text in place. Moving the actual window between Windows display rectangles explains page travel. There is no decorative animation. The error stage carries the controllerâ€™s explanation.
+Use Windows controls for the scratchpad, captions and **Stop demo** button. Show a short caption along the lower edge, leaving the center clear for movement. Use Segoe UI for labels and Consolas for note text and measurements. The app moves its own windows without taking foreground focus.
 
-## Implementation and review
+## Release review
 
-Use the sizing, color roles and fonts in `src/showcase.hpp`. Segoe UI labels and Consolas readings use installed Windows fonts. Standard Win32 labels expose text to accessibility tools and a native push button supports pointer input and keyboard activation. The controller shows the window without taking foreground focus. Scale with the monitor and wrap contents before sizing the result area.
+Follow the scratchpad from home through the upper edge, then check that its text survives the trip home and back. Compare the final measurements with **Display status and timing**. Check that stopping and completing the tour both return the panels home and preserve saved page positions. In the site preview, check autoplay, pause, scrubbing, stepping, and reduced motion at desktop and phone widths.
 
-Use one visual line for the six stages. Keep the stage name, workspace identity and measurements aligned between screens so a viewer can follow the same window away and back. The public desk diagram uses a second screen outline above the center panel to explain the same movement.
+## Owner feedback · 12 December 2026
 
-For release, launch the installed demo, follow the six stages on the actual panel and verify the displayed readings against the diagnostic result. Check that **Stop demo** and completion return the displays home. Check the long multiline result on the narrowest supported screen. Inspect the installed executable path and confirm saved page assignments survive.
+The owner described the launch page as “almost perfect” and specifically liked its simplicity. Preserve its light masthead, dark hero, typography, spacing and compact setup section when extending the site.
+
+Make page switching visible through movement. On the simple desk, one solid monitor with a stand is surrounded by three dashed virtual pages. Each has a distinct color, name and workspace. When the pointer crosses an edge, show the same content and pointer position on the physical screen and its active virtual page. Keep the three-panel comparison visible at the same time. Carry one recognizable window across the top edge, leave it there on returning home, and show it on revisit.
+
+Use continuous footage of a moving window for the Windows demonstration. The owner found the earlier sequence of changing text cards hard to follow. Keep pause, seek and step controls available and honor reduced-motion preferences.

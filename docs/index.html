@@ -90,47 +90,33 @@
               <a href="downloads/EdgeMonitor-Windows-x64.zip.sha256">SHA-256</a>
             </p>
           </div>
-          <section class="desk" aria-labelledby="desk-title" data-state="home">
+          <section class="desk" aria-labelledby="desk-title" data-page="home">
             <div class="diagram-head">
               <h2 id="desk-title">Interactive desk</h2>
-              <span class="desk-tag">3 physical panels</span>
+              <span class="desk-tag">One-monitor desk</span>
             </div>
             <div class="diagram-body">
               <canvas
                 id="desk-drawing"
-                width="760"
-                height="440"
+                width="720"
+                height="437"
                 role="img"
-                aria-label="Three physical panels, with a virtual page above the center panel."
+                aria-label="One physical monitor with left, upper and right virtual pages. A second view shows the equivalent three-monitor desk."
               ></canvas>
               <noscript
                 ><img
                   src="assets/desk-preview.png"
-                  alt="Two landscape displays and one portrait display, with a virtual page above the center display."
+                  alt="Three colored virtual pages surround one physical screen. A three-monitor desk is shown underneath."
               /></noscript>
             </div>
-            <div
-              class="diagram-caption"
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-            >
-              <strong id="stage-title">At home</strong
-              ><span id="stage-copy"
-                >Push through the top edge of the center panel.</span
-              >
+            <div class="diagram-caption">
+              <strong id="stage-title">Start at home</strong>
+              <span id="stage-copy">One physical screen, three virtual pages.</span>
             </div>
-            <div class="desk-buttons" aria-label="Try the desk">
-              <button id="push" type="button">
-                <span aria-hidden="true">↑</span>
-                <span id="push-label">Push up</span>
-              </button>
-              <button id="home" type="button" disabled>
-                <span aria-hidden="true">↩</span> Return home
-              </button>
-              <button id="cross" type="button">
-                <span aria-hidden="true">→</span> Cross border
-              </button>
+            <div class="desk-buttons" aria-label="Desk animation controls">
+              <button id="tour-pause" type="button">Pause</button>
+              <input id="tour-time" type="range" min="0" max="28.9" step="0.1" value="0" aria-label="Desk animation position">
+              <button id="tour-next" type="button" aria-label="Next desk scene">Next <span aria-hidden="true">→</span></button>
             </div>
           </section>
         </div>
@@ -143,9 +129,9 @@
             </p>
             <h2 id="demo-title">Watch a <br />real run.</h2>
             <p>
-              The built-in tour takes a window onto a virtual page, returns
-              home, then revisits the same workspace. It ends with live frame
-              rates and a three-color check.
+              Follow one window through the top edge of a real Windows desktop.
+              It stays on its virtual page when the physical panel goes home.
+              Watch where it reappears on the return trip.
             </p>
             <p class="demo-instruction">
               On your PC, open EdgeMonitor’s tray menu and choose
@@ -154,25 +140,12 @@
           </div>
           <figure class="recording">
             <div class="film-frame">
-              <img
-                id="demo-media"
-                src="assets/demo-poster.png"
-                width="820"
-                height="450"
-                alt="EdgeMonitor’s native showcase window on Windows."
-                loading="lazy"
-              />
+              <video id="demo-media" controls playsinline muted preload="metadata" poster="assets/demo-poster.png" aria-label="EdgeMonitor window moving through the top edge and returning on Windows">
+                <source src="assets/demo.mp4" type="video/mp4">
+                <a href="assets/demo.mp4">Open the Windows recording</a>
+              </video>
             </div>
-            <figcaption>
-              <span class="mono">Edited Windows walkthrough</span
-              ><button id="play" type="button" aria-pressed="false">
-                <span class="play-icon" aria-hidden="true"></span
-                ><span id="play-label">Play recording</span>
-              </button>
-            </figcaption>
-            <noscript
-              ><a href="assets/demo.webp">Open the tour recording</a></noscript
-            >
+            <figcaption><span class="mono">Recorded on Windows</span><a href="assets/demo.mp4" download>Download clip ↓</a></figcaption>
           </figure>
         </div>
       </section>
