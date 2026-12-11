@@ -6,7 +6,7 @@ First run
 
 1. On a 64-bit Intel or AMD Windows 11 PC, extract the entire ZIP into a folder you intend to keep.
 2. Open EdgeMonitor.exe. Choose Yes to set up virtual displays and approve the Windows administrator prompt. The app itself runs as a normal desktop application. The bundled driver comes from the Virtual Display Driver project. The app executable is unsigned.
-3. Open Settings → System → Display. Your physical panels should be arranged as they sit on the desk. Each virtual display needs Extend desktop to this display. Keep a physical panel as your main display. If Windows leaves a virtual display detached, open the EdgeMonitor menu and select Enable detached virtual displays.
+3. Open Settings → System → Display. Your physical panels should be arranged as they sit on the desk. Each virtual display needs Extend desktop to this display. Keep a physical panel as your main display. If Windows leaves a virtual display detached, open the EdgeMonitor menu and select Display setup and repair → Extend disconnected virtual displays.
 4. Keep moving your mouse upward after it reaches an exposed top edge. The first push assigns an available virtual display. Push back down from that page to return. Assign the other two pages by pushing at other exposed edges. EdgeMonitor saves the assignments for your next session.
 
 Opening a page uses its existing Windows resolution, refresh rate and position. EdgeMonitor fits the picture to the physical panel and centers it with black margins when the aspect ratios differ. Your page assignments control which physical edge opens each page.
@@ -15,23 +15,26 @@ For two 1920 × 1080 landscape panels and a centered 1080 × 1920 portrait panel
 
 Product demo
 
-Double-click Run demo.cmd or choose Run product demo from the controls. Watch the window go through the top edge and come straight back through the bottom edge, with the title bar held the whole way. The demo then leaves a note on its page, revisits it and runs the five-second video test. Stop demo or Ctrl+Alt+Home ends the tour.
+Double-click Run demo.cmd or choose Watch the window-drag demo from the controls. Watch the window go through the top edge and come straight back through the bottom edge, with the title bar held the whole way. The demo then leaves a note on its page, revisits it and runs the five-second video test. Stop demo or Ctrl+Alt+Home ends the tour.
 
 Controls
 
-- Set page positions: choose a virtual display, its physical monitor, and Above, Below, Left or Right. Occupied positions are marked. On a fully shared edge, open the page from that monitor's submenu. Clear this assignment frees one page for reassignment.
-- Ctrl+Alt+End pauses navigation, returns all panels home, and releases the pointer. Press it again to resume.
-- Ctrl+Alt+M or the tray icon opens the controls. If another program owns Ctrl+Alt+M, use Ctrl+Alt+Shift+M or the tray icon. The monitor submenus let you jump to saved pages.
-- Ctrl+Alt+Home returns every panel to its physical desktop. Pause edge navigation releases the pointer and suspends edge switching.
-- Edge resistance works with relative mouse movement and adjusts the amount of additional mouse movement after reaching an edge.
-- Reset page assignments makes the virtual displays available for new directions. Existing windows stay on their Windows displays.
-- While a virtual page is visible, the real pointer operates on that display. Click and drag work on the original application. Crossing a shared physical border goes directly to the neighboring panel. The page stays open when you cross. Exposed edges can open another page or return home.
-- Display status and timing shows the physical and virtual display modes, Windows coordinates, active views and capture timing.
-- Exit EdgeMonitor closes the views and releases the pointer. The Windows display driver remains available, including to other applications.
+Click the tray icon beside the clock or press Ctrl+Alt+M. If that shortcut is in use, try Ctrl+Alt+Shift+M.
+
+- Bring all monitors home shows every physical desktop. Your windows stay on their pages.
+- Pause switching and go home turns off gestures until you choose Resume edge switching. Ctrl+Alt+End toggles pause when available.
+- Open on Display … switches only that monitor. Choose Home or a saved direction. The checkmark shows its current view.
+- Assign a virtual page to an edge saves a gesture. Choose an unassigned virtual display, your physical monitor, then Above for its top edge. Unassign this page frees one display. A fully shared edge can be reached through the Open on menu.
+- Adjust how far to push sets the movement needed beyond an edge. Light is shortest, Medium is standard, and Firm is longest.
+- Watch the window-drag demo runs the tour. Stop the demo and go home ends it, and Cancel the waiting demo cancels a tour waiting for display setup.
+- Test frame rate and colors (5 seconds) measures the virtual page under the pointer.
+- Display status and timing shows display modes, active pages, and your latest test result.
+- Display setup and repair groups Windows Display Settings, refreshing the display list, extending disconnected virtual displays, and driver installation if none are active. Clear all page assignments asks before resetting all saved directions.
+- Exit EdgeMonitor closes the app and its views. The virtual driver stays installed.
 
 Test the picture and frame rate on a panel
 
-Switch that panel to a virtual page. With the pointer on the page, press Ctrl+Alt+M and choose Run 5-second video test. The app draws animated color bars on the virtual display, samples three known colors in the output buffer in SDR, and measures source frames and submitted capture frames per second after a warm-up. The latest result stays in Display status and timing for this session. Repeat on each panel, particularly if they have different refresh rates.
+Switch that panel to a virtual page. With the pointer on the page, press Ctrl+Alt+M and choose Test frame rate and colors (5 seconds). The app draws animated color bars on the virtual display, samples three known colors in the output buffer in SDR, and measures source frames and submitted capture frames per second after a warm-up. The latest result stays in Display status and timing for this session. Repeat on each panel, particularly if they have different refresh rates.
 
 The capture-to-submit figure measures software time from the Windows capture timestamp to submission. Panel scan-out, pixel response, and mouse-to-photon delay require external measurement. The color check samples the GPU buffer before the monitor. HDR uses an scRGB output path and the exact 8-bit sample test is available in SDR.
 

@@ -18,7 +18,7 @@ To open a page by pushing past the **top of your center monitor**, first enable 
 2. Open **Windows Settings → System → Display** and click **Identify**. A number appears on each physical screen. Note which one is your center monitor. Keep a physical monitor as your main display, and keep the physical screens arranged as they sit on your desk.
 3. Select each virtual display in the diagram. Choose **Extend desktop to this display** if it is disconnected, then apply the change.
 
-> **Known issue in 0.1.1:** When a virtual display shares a long edge with a physical monitor in Windows, ordinary mouse movement can accidentally take the pointer onto the virtual display. Until this is fixed, drag **only the virtual displays** into a diagonal staircase off an outside corner of your physical group, as shown below. Keep as little shared edge as Windows allows, then click **Apply**. This reduces the chance of an accidental crossing.
+> **Known display-layout issue.** When a virtual display shares a long edge with a physical monitor in Windows, ordinary mouse movement can accidentally take the pointer onto the virtual display. Until this is fixed, drag **only the virtual displays** into a diagonal staircase off an outside corner of your physical group, as shown below. Keep as little shared edge as Windows allows, then click **Apply**. This reduces the chance of an accidental crossing.
 
 ![Example display layout. Physical monitors 1 and 2 are landscape, with portrait monitor 3 on their right. Virtual displays 5, 4 and 6 step diagonally up and right from the corner of monitor 3.](media/display-layout.svg)
 
@@ -27,11 +27,11 @@ In this example, **2** is the center monitor. The display numbers on your PC may
 ### 2. Assign a virtual page above the center monitor
 
 1. Click the **EdgeMonitor icon** in the Windows notification area near the clock. If it is hidden, open the tray overflow. You can also press **Ctrl+Alt+M**. If another app owns that shortcut, try **Ctrl+Alt+Shift+M**.
-2. Open **Set page positions**. Its first list contains **virtual displays**. Pick one marked **Unassigned**. If you already have assignments, each entry shows where that page currently opens.
-3. In the next list, choose the **physical monitor** you identified as the center. Then choose **Above**. The full path is **Set page positions → virtual display → center monitor → Above**. Repeat with a different virtual display to assign another edge.
-4. To check the assignment, reopen the tray and select the **center monitor by name** in the main menu. You should now see **Home** and **1 above**. Select **1 above** to open the page immediately, then **Home** in that same submenu to bring just the center monitor back.
+2. Choose **Assign a virtual page to an edge**. Pick a **virtual display** marked **Unassigned**. A page already in use lists its physical monitor and direction.
+3. Choose the **physical monitor** you want to switch, then **Above**. On a horizontal desk the menu adds **Left**, **Center**, or **Right** beside the display name, which helps when two monitors are the same model. For example, if your center monitor is Display 2, the path is **Assign a virtual page to an edge → an unassigned display → Display 2 → Above**. That direction now belongs to the selected virtual display.
+4. Reopen the tray. Choose **Open on Display 2 → 1 above** to visit the page immediately. Choose **Open on Display 2 → Home** to bring just that monitor back. Each monitor has its own **Open on** row, and a checkmark marks its current page.
 
-**If a position says “(occupied),”** another virtual display already uses that spot. Pick a free direction, or open the assigned virtual display under **Set page positions** and choose **Clear this assignment**. **“(open from monitor menu)”** means the entire edge borders another physical monitor. You can assign the page there and open it from the monitor’s submenu. For a mouse gesture, choose an edge with an exposed section.
+**Used by Display …** means another virtual page already occupies that direction. Pick a free direction, or select the other virtual display and choose **Unassign this page**. **Shared edge, open from menu** means a physical neighbor spans that entire edge. You can still open the assigned page through **Open on**. Choose a side with an exposed section if you want to reach it with the mouse.
 
 ### 3. Try the gesture
 
@@ -41,22 +41,32 @@ To leave a window on the virtual page, release the title bar there first. Bring 
 
 ## Tray menu guide
 
-| Menu item | When to use it |
+Click the EdgeMonitor icon beside the clock or press **Ctrl+Alt+M**. To visit a page, use **Open on**. To change where a gesture leads, use **Assign**.
+
+| In the tray | What it does |
 | --- | --- |
-| **Run product demo** | Watch an automatic walkthrough using a disposable window. **Stop product demo** ends it early. **Cancel pending demo** cancels a tour waiting for a virtual display. |
-| **Return all panels home** | Show the original desktops on all physical monitors. Windows you left on virtual pages stay there. Shortcut: **Ctrl+Alt+Home**. |
-| **Pause edge navigation** / **Resume edge navigation** | Pause to return all panels home and temporarily turn off edge switching. Resume when you want gestures again. **Ctrl+Alt+End** toggles this when available. |
-| **Set page positions** | Assign or move one virtual display to a physical monitor and direction. **Clear this assignment** frees only the selected virtual display. |
-| **Each physical monitor’s name** | Switch just that monitor to **Home** or a saved page such as **1 above**. The checkmark shows what it is displaying now. |
-| **Edge resistance** | Choose how much extra mouse movement triggers a switch after you reach an exposed edge. **Light** takes the least movement, **Medium** is the default, and **Firm** takes the most. |
-| **Run 5-second video test** | Measure frame rates and check colors. Open a virtual page, leave the pointer on it, then use the controls shortcut to start the test. |
-| **Display status and timing…** | Check which displays EdgeMonitor detected, their sizes and positions, which page each monitor shows, and the latest video test result. |
-| **Windows Display Settings…** | Open the Windows diagram to identify, arrange, or extend your displays. |
-| **Rescan displays** | Refresh EdgeMonitor’s display list after changing the Windows layout or connecting a monitor. |
-| **Enable detached virtual displays** | Extend virtual displays that are installed but disconnected from the Windows desktop. |
-| **Install virtual displays…** | Start the bundled driver setup. This item appears when EdgeMonitor detects no active virtual displays. |
-| **Reset page assignments…** | Clear **all** saved positions after confirmation and return all panels home. Your windows stay on their Windows displays. |
+| **Bring all monitors home** | Show the original desktop on every panel. Windows left on virtual pages stay there. |
+| **Pause switching and go home** / **Resume edge switching** | Bring every monitor home and suspend gestures until you resume. The tray tooltip shows when switching is paused. |
+| **Open on Display …** | Switch only the named monitor. Pick **Home · Physical desktop** or a direction such as **1 above · Display 5**. The checkmark shows the current view. |
+| **Assign a virtual page to an edge** | Choose the virtual display, its physical monitor, and a direction. **Unassign this page** frees just that virtual display. |
+| **Adjust how far to push** | Choose how much farther the mouse must move once it reaches an edge. **Light** is the shortest push, **Medium** is the default, and **Firm** is the longest. |
+| **Watch the window-drag demo** | Watch a disposable window travel out and back. **Stop the demo and go home** ends the tour. **Cancel the waiting demo** cancels a tour waiting for display setup. |
+| **Test frame rate and colors (5 seconds)** | With the pointer on a virtual page, press **Ctrl+Alt+M** to test that page. On Home, the disabled row tells you to open a virtual page first. |
+| **Display status and timing…** | See the physical and virtual display counts, monitor modes, active pages, and the latest test result. |
+| **Display setup and repair** | Open the setup commands below. |
 | **Exit EdgeMonitor** | Close the app and its views. The virtual driver stays installed. |
+
+**Inside Display setup and repair**
+
+| Command | What it does |
+| --- | --- |
+| **Open Windows Display Settings…** | Open the Windows diagram to identify, arrange, or extend displays. |
+| **Refresh the display list** | Ask EdgeMonitor to read the current Windows layout again. |
+| **Extend disconnected virtual displays** | Attach installed virtual displays that Windows has disconnected from the desktop. |
+| **Install the virtual display driver…** | Start the bundled driver setup. Appears when EdgeMonitor sees no active virtual displays. |
+| **Clear all page assignments…** | After confirmation, return every panel home and free every saved page for reassignment. Windows stay on their displays. |
+
+**Ctrl+Alt+Home** brings every monitor home. **Ctrl+Alt+End** toggles pause. A shortcut appears beside its command when EdgeMonitor successfully registers it with Windows.
 
 ## What gets measured
 
@@ -67,7 +77,7 @@ The built-in test draws animated color bars on the virtual display. It reports t
 <details>
 <summary><strong>Display setup and troubleshooting</strong></summary>
 
-Open **Display status and timing** and compare its counts with Windows Display Settings. If Windows shows a detached virtual display, choose **Enable detached virtual displays**, then **Rescan displays**. If the driver is installed but Windows shows no virtual monitors, check the virtual adapter in Device Manager and its configured modes. Keep a physical panel as the main display.
+Open **Display status and timing** and compare its counts with Windows Display Settings. If Windows shows a detached virtual display, open **Display setup and repair**, choose **Extend disconnected virtual displays**, then **Refresh the display list**. If the driver is installed but Windows shows no virtual monitors, check the virtual adapter in Device Manager and its configured modes. Keep a physical panel as the main display.
 
 EdgeMonitor reads the live Windows arrangement, including portrait orientation and vertical offsets. For similar text size and color appearance, match the virtual and physical displays' Windows scaling and HDR settings. Test colors in SDR for exact byte comparisons.
 

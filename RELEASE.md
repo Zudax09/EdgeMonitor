@@ -1,4 +1,10 @@
-# EdgeMonitor 0.1.2
+# EdgeMonitor 0.1.3
+
+## A clearer tray menu
+
+To visit a saved page, click **Open on** beside the monitor you want. On a horizontal desk, the menu shows **Left**, **Center**, or **Right** alongside each display number and model. A checkmark shows which page is open.
+
+To choose where a gesture leads, use **Assign a virtual page to an edge**. Pick a virtual display, its physical monitor, and a direction. Occupied directions name the display using them. Driver and recovery commands are grouped under **Display setup and repair**. [Tray menu guide](README.md#tray-menu-guide)
 
 ## The workspace above your desk
 
@@ -7,6 +13,8 @@ Hold a window by its title bar. Drag up through the center monitor’s top edge,
 The three-monitor animation opens with that round trip. It then shows how to leave the note on its page and come back for it. The Windows walkthrough also carries its own window out and back before the persistence and video tests. [Watch the three-monitor video](https://zudax09.github.io/EdgeMonitor/assets/three-monitor-desk.mp4) · [Download for Windows](docs/downloads/EdgeMonitor-Windows-x64.zip?raw=1)
 
 ## Tested on Windows
+
+On the installed 0.1.3 build, the two identical landscape panels appeared as **Left** and **Center**, with the portrait panel marked **Right**. We paused and resumed switching, opened the center monitor’s saved page from its submenu, and ran **Test frame rate and colors (5 seconds)** there. The 165.0 Hz panel measured 133.5 source and 78.5 submitted frames/s. All three SDR reference colors matched. The Home command returned all three physical monitors to their desktops, and all three virtual displays remained extended.
 
 The installed 0.1.2 tour completed its first window crossing back onto the home desktop about four seconds after launch. Its five-second test on the 165.0 Hz center monitor measured 141.5 source and 83.0 submitted frames/s. All three SDR color samples matched and all three physical monitors reported Home after the tour.
 

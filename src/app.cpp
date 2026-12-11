@@ -67,7 +67,7 @@ std::vector<Page> pages;
 std::vector<std::pair<int,Point>> choices;
 constexpr UINT firstPositionCommand=10000;
 std::vector<Page> positionChoices;
-bool pauseShortcut=false;
+bool pauseShortcut=false, homeShortcut=false;
 enum class TourStage { introduction, ascent, opening, arrival, writing, workspace, home, reopening,
                        revisit, videoIntro, measuring, leavePage, enterHome, results };
 struct Tour {
@@ -114,11 +114,14 @@ void notify(const std::wstring& text){
     wcsncpy_s(tray.szInfoTitle,L"EdgeMonitor",_TRUNCATE);wcsncpy_s(tray.szInfo,text.c_str(),_TRUNCATE);
     tray.dwInfoFlags=NIIF_INFO;Shell_NotifyIconW(NIM_MODIFY,&tray);
 }
+const wchar_t* trayTip(){
+    return paused?L"EdgeMonitor · Switching paused · Click for controls":L"EdgeMonitor · Click to open pages and controls";
+}
 void trayIcon(){
     tray.cbSize=sizeof(tray);tray.hWnd=controller;tray.uID=1;tray.uCallbackMessage=trayEvent;
     tray.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(1));if(!tray.hIcon) tray.hIcon=LoadIconW(nullptr,IDI_APPLICATION);
     tray.uFlags=NIF_MESSAGE|NIF_ICON|NIF_TIP;
-    wcscpy_s(tray.szTip,L"EdgeMonitor · Display navigation");
+    wcscpy_s(tray.szTip,trayTip());
     Shell_NotifyIconW(NIM_ADD,&tray);
 }
 Display* source(const std::wstring& key){
@@ -463,9 +466,25 @@ std::wstring location(Point p){
     if(p.y) s+=std::to_wstring(std::abs(p.y))+(p.y<0?L" above":L" below");
     return s;
 }
+std::wstring displayLabel(const Display& d){
+    auto name=d.device.substr(d.device.find_last_of(L'\\')+1);
+    if(name.starts_with(L"DISPLAY")) return L"Display "+name.substr(7);
+    return name;
+}
 std::wstring panelLabel(const Display& d){
-    auto number=d.device.substr(d.device.find_last_of(L'\\')+1);
-    return number+L"  "+d.name;
+    std::wstring label=displayLabel(d)+L" · ";
+    if(hosts.size()==2 || hosts.size()==3){
+        size_t left=0, right=0;
+        for(const auto& h:hosts){
+            const auto r=h.d.rect;
+            if(r.bottom<=d.rect.top || r.top>=d.rect.bottom) continue;
+            if(r.right<=d.rect.left) ++left;
+            if(r.left>=d.rect.right) ++right;
+        }
+        if(left+right+1==hosts.size())
+            label+=left==0?L"Left · ":right==0?L"Right · ":L"Center · ";
+    }
+    return label+d.name;
 }
 bool exposedSide(Rect r,Edge edge){
     bool vertical=edge==Edge::left || edge==Edge::right;
@@ -491,8 +510,8 @@ HMENU positionMenu(){
                 UINT flags=MF_STRING;
                 std::wstring caption=label;
                 if(occupant && occupant->key==v.key) flags|=MF_CHECKED;
-                else if(occupant){flags|=MF_GRAYED;caption+=L" (occupied)";}
-                if(!(flags&MF_GRAYED) && !exposedSide(h.d.rect,edge)) caption+=L" (open from monitor menu)";
+                else if(occupant){flags|=MF_GRAYED;caption+=L" · Used by "+displayLabel(*occupant);}
+                if(!(flags&MF_GRAYED) && !exposedSide(h.d.rect,edge)) caption+=L" · Shared edge, open from menu";
                 AppendMenuW(sides,flags,firstPositionCommand+positionChoices.size(),caption.c_str());
                 positionChoices.push_back({h.d.key,v.key,cell});
             }
@@ -502,9 +521,9 @@ HMENU positionMenu(){
         }
         AppendMenuW(panelMenu,MF_SEPARATOR,0,nullptr);
         AppendMenuW(panelMenu,MF_STRING|(current==L"Unassigned"?MF_GRAYED:0),
-                    firstPositionCommand+positionChoices.size(),L"Clear this assignment");
+                    firstPositionCommand+positionChoices.size(),L"Unassign this page");
         positionChoices.push_back({L"",v.key,{}});
-        auto label=v.device.substr(v.device.find_last_of(L'\\')+1)+L"  ·  "+current;
+        auto label=displayLabel(v)+L" · "+current;
         AppendMenuW(positions,MF_POPUP,reinterpret_cast<UINT_PTR>(panelMenu),label.c_str());
     }
     return positions;
@@ -551,6 +570,7 @@ std::wstring details(){
 void setPaused(bool value){
     paused=value;if(value) homes();else {scan();pointerHost=locate(cursor());fence();}
     writeSetting(L"Settings",L"Paused",paused?L"1":L"0");
+    tray.uFlags=NIF_TIP;wcscpy_s(tray.szTip,trayTip());Shell_NotifyIconW(NIM_MODIFY,&tray);
 }
 int dialog(const std::wstring& text,const wchar_t* title,UINT flags){
     Point before=cursor();
@@ -592,7 +612,7 @@ void requestDisplaySetup(bool forDemo){
             notify(L"Waiting for a virtual display. Ctrl+Alt+Home cancels the pending demo.");
         }
         else if(!installer && virtuals.empty())
-            notify(L"Open Windows Display Settings, extend a virtual display, then choose Rescan displays.");
+            notify(L"Extend a virtual display in Windows, then choose Display setup and repair → Refresh the display list.");
     }catch(const std::wstring& error){notify(error);}
     catch(const std::exception& e){notify(wide(e.what()));}
 }
@@ -600,7 +620,7 @@ void pollDisplaySetup(){
     const auto now=GetTickCount64();
     if(demoSetupDeadline && now>=demoSetupDeadline){
         demoSetupDeadline=0;
-        notify(L"Demo setup timed out. Check Windows Display Settings and choose Run product demo to retry.");
+        notify(L"Demo setup timed out. Check Windows Display Settings, then choose Watch the window-drag demo to retry.");
     }
     if(installer){
         if(WaitForSingleObject(installer,0)==WAIT_TIMEOUT) return;
@@ -609,7 +629,7 @@ void pollDisplaySetup(){
         CloseHandle(installer);installer=nullptr;
         if(demoSetupDeadline && !ok){
             demoSetupDeadline=0;
-            notify(L"Driver setup ended before the demo could start. Choose Run product demo to retry.");
+            notify(L"Driver setup ended before the demo could start. Choose Watch the window-drag demo to retry.");
         }
         if(demoSetupDeadline) demoSetupDeadline=now+30000;
     }
@@ -632,33 +652,43 @@ void menu(){
         if(tour && id!=demoCommand && id!=goHome && id!=quitApp && id!=diagnostics) flags|=MF_GRAYED;
         AppendMenuW(m,MF_STRING|flags,id,label);
     };
-    add(demoCommand,tour?L"Stop product demo":demoSetupDeadline?L"Cancel pending demo":L"Run product demo");
-    add(goHome,L"Return all panels home   Ctrl+Alt+Home");
-    std::wstring pauseLabel=paused?L"Resume edge navigation":L"Pause edge navigation";
-    if(pauseShortcut) pauseLabel+=L"   Ctrl+Alt+End";
+    add(goHome,homeShortcut?L"Bring all monitors home\tCtrl+Alt+Home":L"Bring all monitors home");
+    std::wstring pauseLabel=paused?L"Resume edge switching":L"Pause switching and go home";
+    if(pauseShortcut) pauseLabel+=L"\tCtrl+Alt+End";
     add(pauseNav,pauseLabel.c_str());
-    AppendMenuW(m,MF_POPUP|(tour || virtuals.empty()?MF_GRAYED:0),
-                reinterpret_cast<UINT_PTR>(positionMenu()),L"Set page positions");
+    AppendMenuW(m,MF_SEPARATOR,0,nullptr);
     choices.clear();
     for(size_t i=0;i<hosts.size();i++){
         HMENU sub=CreatePopupMenu();
-        auto item=[&](Point cell){
-            AppendMenuW(sub,MF_STRING|(cellOf(hosts[i])==cell?MF_CHECKED:0),selectPage+choices.size(),location(cell).c_str());
+        auto item=[&](Point cell,const std::wstring& label){
+            AppendMenuW(sub,MF_STRING|(cellOf(hosts[i])==cell?MF_CHECKED:0),selectPage+choices.size(),label.c_str());
             choices.push_back({int(i),cell});
-        };item({});
-        for(auto& p:pages) if(p.host==hosts[i].d.key) item(p.cell);
-        std::wstring name=hosts[i].d.device+L"   "+hosts[i].d.name;
-        AppendMenuW(m,MF_POPUP|(tour?MF_GRAYED:0),reinterpret_cast<UINT_PTR>(sub),name.c_str());
+        };item({},L"Home · Physical desktop");
+        for(const auto& p:pages) if(p.host==hosts[i].d.key)
+            if(const auto* v=source(p.source)) item(p.cell,location(p.cell)+L" · "+displayLabel(*v));
+        std::wstring name=L"Open on "+panelLabel(hosts[i].d);
+        AppendMenuW(m,MF_POPUP|(tour || paused || hosts.size()>3?MF_GRAYED:0),reinterpret_cast<UINT_PTR>(sub),name.c_str());
     }
+    AppendMenuW(m,MF_POPUP|(tour || virtuals.empty() || hosts.empty()?MF_GRAYED:0),
+                reinterpret_cast<UINT_PTR>(positionMenu()),L"Assign a virtual page to an edge");
     HMENU resistance=CreatePopupMenu();
-    for(auto [id,value,label]:{std::tuple{light,24,L"Light"},std::tuple{medium,48,L"Medium"},std::tuple{firm,96,L"Firm"}})
+    for(auto [id,value,label]:{std::tuple{light,24,L"Light · Short push"},std::tuple{medium,48,L"Medium · Standard push"},std::tuple{firm,96,L"Firm · Longer push"}})
         AppendMenuW(resistance,MF_STRING|(threshold==value?MF_CHECKED:0),id,label);
-    AppendMenuW(m,MF_POPUP|(tour?MF_GRAYED:0),reinterpret_cast<UINT_PTR>(resistance),L"Edge resistance");
+    AppendMenuW(m,MF_POPUP|(tour?MF_GRAYED:0),reinterpret_cast<UINT_PTR>(resistance),L"Adjust how far to push");
     AppendMenuW(m,MF_SEPARATOR,0,nullptr);
-    add(videoTest,L"Run 5-second video test",origin>=0 && hosts[origin].shown && !probe?0:MF_GRAYED);
-    add(diagnostics,L"Display status and timing…");add(openSettings,L"Windows Display Settings…");
-    add(scanNow,L"Rescan displays");add(extendDisplays,L"Enable detached virtual displays");if(virtuals.empty()) add(installDriver,L"Install virtual displays…");
-    add(forgetPages,L"Reset page assignments…");
+    add(demoCommand,tour?L"Stop the demo and go home":demoSetupDeadline?L"Cancel the waiting demo":L"Watch the window-drag demo");
+    bool viewingPage=origin>=0 && hosts[origin].shown;
+    add(videoTest,probe?L"Video test in progress…":viewingPage?L"Test frame rate and colors (5 seconds)":L"Video test · Open a virtual page first",
+        viewingPage && !probe?0:MF_GRAYED);
+    add(diagnostics,L"Display status and timing…");
+    HMENU setupMenu=CreatePopupMenu();
+    AppendMenuW(setupMenu,MF_STRING,openSettings,L"Open Windows Display Settings…");
+    AppendMenuW(setupMenu,MF_STRING,scanNow,L"Refresh the display list");
+    AppendMenuW(setupMenu,MF_STRING,extendDisplays,L"Extend disconnected virtual displays");
+    if(virtuals.empty()) AppendMenuW(setupMenu,MF_STRING,installDriver,L"Install the virtual display driver…");
+    AppendMenuW(setupMenu,MF_SEPARATOR,0,nullptr);
+    AppendMenuW(setupMenu,MF_STRING,forgetPages,L"Clear all page assignments…");
+    AppendMenuW(m,MF_POPUP|(tour?MF_GRAYED:0),reinterpret_cast<UINT_PTR>(setupMenu),L"Display setup and repair");
     AppendMenuW(m,MF_SEPARATOR,0,nullptr);add(quitApp,L"Exit EdgeMonitor");
     SetForegroundWindow(controller);
     int cmd=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON|TPM_NONOTIFY,opened.x,opened.y,0,controller,nullptr);
@@ -692,7 +722,7 @@ void menu(){
         case diagnostics: {auto s=details();dialog(s,L"EdgeMonitor · Display status",MB_OK);break;}
         case light: case medium: case firm: threshold=cmd==light?24:cmd==medium?48:96;writeSetting(L"Settings",L"Pressure",std::to_wstring(threshold));break;
         case forgetPages:
-            if(dialog(L"Return all panels home and let future edge pushes assign the virtual displays again? Windows and apps stay on their current displays.",L"Reset page assignments",MB_YESNO|MB_DEFBUTTON2)==IDYES){
+            if(dialog(L"Return all panels home and let future edge pushes assign the virtual displays again? Windows and apps stay on their current displays.",L"Clear all page assignments",MB_YESNO|MB_DEFBUTTON2)==IDYES){
                 homes();WritePrivateProfileStringW(L"Pages",nullptr,nullptr,ini.c_str());readPages();
             }break;
         case quitApp: DestroyWindow(controller);return;
@@ -832,7 +862,8 @@ int WINAPI wWinMain(HINSTANCE app,HINSTANCE,LPWSTR args,int){
     taskbarCreated=RegisterWindowMessageW(L"TaskbarCreated");trayIcon();
     RAWINPUTDEVICE mouse{1,2,RIDEV_INPUTSINK,controller};
     if(!RegisterRawInputDevices(&mouse,1,sizeof(mouse))){MessageBoxW(nullptr,L"Windows could not register mouse input.",L"EdgeMonitor",MB_ICONERROR);DestroyWindow(controller);return 1;}
-    if(!RegisterHotKey(controller,1,MOD_CONTROL|MOD_ALT|MOD_NOREPEAT,VK_HOME)) problem=L"Another app owns Ctrl+Alt+Home. Use the tray menu to return home.";
+    homeShortcut=RegisterHotKey(controller,1,MOD_CONTROL|MOD_ALT|MOD_NOREPEAT,VK_HOME)!=FALSE;
+    if(!homeShortcut) problem=L"Another app owns Ctrl+Alt+Home. Use the tray menu to return home.";
     pauseShortcut=RegisterHotKey(controller,3,MOD_CONTROL|MOD_ALT|MOD_NOREPEAT,VK_END)!=FALSE;
     if(!RegisterHotKey(controller,2,MOD_CONTROL|MOD_ALT|MOD_NOREPEAT,'M')){
         if(RegisterHotKey(controller,2,MOD_CONTROL|MOD_ALT|MOD_SHIFT|MOD_NOREPEAT,'M'))
@@ -845,7 +876,7 @@ int WINAPI wWinMain(HINSTANCE app,HINSTANCE,LPWSTR args,int){
     else {problem=L"Windows could not start the hidden-output mouse guard.";notify(problem);}
     if(demoRequested) PostMessageW(controller,launchDemo,0,0);
     else if(virtuals.empty()) requestDisplaySetup(false);
-    else if(std::wstring(args)!=L"--quiet-start") notify(L"Ctrl+Alt+Home returns home. "+controlsHint);
+    else if(std::wstring(args)!=L"--quiet-start") notify(controlsHint);
     MSG msg{};bool running=true;
     ULONGLONG nextCursorSample=0;
     while(running){
