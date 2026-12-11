@@ -16,6 +16,8 @@ Follow the scratchpad from home through the upper edge, then check that its text
 
 The owner described the launch page as “almost perfect” and specifically liked its simplicity. Preserve its light masthead, dark hero, typography, spacing and compact setup section when extending the site.
 
-Make page switching visible through movement. On the simple desk, one solid monitor with a stand is surrounded by three dashed virtual pages. Each has a distinct color, name and workspace. When the pointer crosses an edge, show the same content and pointer position on the physical screen and its active virtual page. Keep the three-panel comparison visible at the same time. Carry one recognizable window across the top edge, leave it there on returning home, and show it on revisit.
+The owner chose one enlarged three-monitor map for the homepage. Two landscape monitors sit beside a vertically centered portrait monitor. Place one virtual page above each monitor, one beyond the left monitor and one beyond the right. Solid frames and stands identify physical monitors. Dashed frames identify virtual pages. Give each page a distinct color and recognizable workspace.
+
+Switch as soon as the pointer crosses an edge. Mirror the pointer on the physical monitor and its active virtual page. Highlight the current physical monitor and let the field note straddle the seam as it moves. When the tour uses the Home shortcut, show the actual **Ctrl+Alt+Home** keycaps. This five-page map illustrates possible positions. A fresh Windows installation supplies three virtual displays.
 
 Use continuous footage of a moving window for the Windows demonstration. The owner found the earlier sequence of changing text cards hard to follow. Keep pause, seek and step controls available and honor reduced-motion preferences.

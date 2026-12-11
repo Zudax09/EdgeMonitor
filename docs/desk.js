@@ -5,204 +5,434 @@
   const panel = canvas.closest(".desk");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const pause = document.querySelector("#tour-pause");
+  const scrub = document.querySelector("#tour-time");
   const title = document.querySelector("#stage-title");
   const copy = document.querySelector("#stage-copy");
+  const keys = document.querySelector("#home-keys");
 
   const pages = {
-    home: { name: "Home", accent: "#c6cbea", bg: "#353b54", dark: "#252b42" },
-    left: { name: "Mixer", accent: "#8be0d0", bg: "#285850", dark: "#153a36" },
-    top: { name: "Notes", accent: "#c2b5ff", bg: "#554882", dark: "#353058" },
-    right: { name: "Palette", accent: "#ffbd90", bg: "#804f40", dark: "#513429" }
+    home: { name: "Home", ink: "#bfc7ec", light: "#393f57", dark: "#202534" },
+    mixer: { name: "Mixer", ink: "#8ce3d1", light: "#315d58", dark: "#173a37" },
+    timeline: { name: "Timeline", ink: "#f5cf8d", light: "#6b583a", dark: "#403323" },
+    notes: { name: "Notes", ink: "#c7b9ff", light: "#554a7e", dark: "#322e50" },
+    levels: { name: "Levels", ink: "#9ad9ff", light: "#345975", dark: "#1e3649" },
+    palette: { name: "Palette", ink: "#ffb996", light: "#825543", dark: "#503329" },
   };
-  const chapters = [
-    [0, "Start at home", "One physical screen, three virtual pages."],
-    [2, "Push left", "Mixer fills the physical screen. Follow the two matching pointers."],
-    [7, "Push right", "Back through home, then into the orange Palette page."],
-    [13, "Drag the note up", "Watch the title bar cross the top edge with the pointer."],
-    [20, "Return home", "The note stays open on the purple Notes page."],
-    [23.5, "Revisit the note", "The same window is waiting where you left it."]
+  const hosts = ["Left", "Center", "Right"];
+  // Each leg starts on the exact frame the preceding one reaches its edge.
+  // Coordinates are fractions of the current desktop. A virtual entry wraps
+  // to the opposite edge; physical neighbors meet at the same desk height.
+  const legs = [
+    // end time, physical host, displayed page, from, to, Home shortcut
+    [1.7, 0, "home", [0.58, 0.55], [0, 0.54]],
+    [4.1, 0, "mixer", [1, 0.54], [0.51, 0.45]],
+    [5.8, 0, "home", [0.51, 0.45], [0.49, 0], true],
+    [7.9, 0, "timeline", [0.49, 1], [1, 0.53]],
+    [10.4, 1, "home", [0, 0.53], [0.48, 0.45]],
+    [11.9, 1, "home", [0.48, 0.45], [0.5, 0]],
+    [14.4, 1, "notes", [0.5, 1], [0.52, 0.47]],
+    [15.6, 1, "notes", [0.52, 0.47], [0.61, 0.39]],
+    [17.4, 1, "home", [0.61, 0.39], [0.55, 0], true],
+    [19.6, 1, "notes", [0.55, 1], [0.52, 0.47]],
+    [21.3, 1, "notes", [0.52, 0.47], [0.55, 1]],
+    [22.8, 1, "home", [0.55, 0], [0.48, 0.45]],
+    [24.4, 1, "home", [0.48, 0.45], [1, 0.5]],
+    [26.0, 2, "home", [0, 0.5], [0.52, 0]],
+    [28.3, 2, "levels", [0.52, 1], [0.57, 0.39]],
+    [30.0, 2, "home", [0.57, 0.39], [1, 0.47], true],
+    [32.6, 2, "palette", [0, 0.47], [0.53, 0.5]],
+    [34.4, 2, "home", [0.53, 0.5], [0, 0.5], true],
+    [36.5, 1, "home", [1, 0.5], [0, 0.54]],
+    [37.8, 0, "home", [1, 0.54], [0.58, 0.55]],
   ];
-  const duration = 29;
-  const clamp = n => Math.max(0, Math.min(1, n));
-  const ease = n => { n = clamp(n); return n*n*(3-2*n); };
-  function path(t, points) {
-    let [last, x, y] = points[0];
-    for (const [at, tx, ty] of points.slice(1)) {
-      if (t <= at) { const p = ease((t-last)/(at-last)); return [x+(tx-x)*p,y+(ty-y)*p]; }
-      [last,x,y] = [at,tx,ty];
+  const duration = legs.at(-1)[0];
+  let start = 0,
+    desktops = hosts.map(() => "home"),
+    lastHome = -10;
+  const track = legs.map(([end, host, page, from, to, home]) => {
+    if (home) {
+      desktops = hosts.map(() => "home");
+      lastHome = start;
     }
-    return [x,y];
+    desktops[host] = page;
+    const leg = { start, end, host, page, from, to, desktops: [...desktops], lastHome };
+    start = end;
+    return leg;
+  });
+  // Match speed on both sides of every seam. A monotone Hermite curve
+  // rounds turns and cannot overshoot a destination or backtrack to it.
+  const speed = (leg, axis) => (leg.to[axis] - leg.from[axis]) / (leg.end - leg.start);
+  function joinSpeed(a, b) {
+    return a * b > 0 ? (2 * a * b) / (a + b) : 0;
   }
-  // A switch wraps the logical cursor to the entering edge of the new desktop.
-  // The same normalized position draws both pointers, including while dragging.
-  const routes = [
-    [0, "home", [[0,.60,.64],[2,.52,.50],[3.3,.01,.48],[3.65,.01,.48]]],
-    [3.65, "left", [[3.65,.99,.48],[4.8,.44,.56],[5.8,.36,.68],[6.65,.99,.50]]],
-    [6.65, "home", [[6.65,.01,.50],[7.5,.50,.49],[8.8,.99,.46],[9.1,.99,.46]]],
-    [9.1, "right", [[9.1,.01,.46],[10.1,.44,.47],[10.9,.74,.66],[12.1,.01,.48]]],
-    [12.1, "home", [[12.1,.99,.48],[13.6,.47,.46],[14.35,.47,.46],[16.2,.52,.01],[16.5,.52,.01]]],
-    [16.5, "top", [[16.5,.52,.99],[18.15,.49,.50],[18.6,.49,.50],[19.65,.77,.70],[20,.77,.70]]],
-    [20, "home", [[20,.64,.62],[21.5,.60,.56],[23.5,.50,.42],[24.5,.49,.01],[24.8,.49,.01]]],
-    [24.8, "top", [[24.8,.49,.99],[26.4,.53,.63],[27.8,.60,.64]]],
-    [28.3, "home", [[28.3,.60,.64]]]
+  track.forEach((leg, i) => {
+    const next = track[(i + 1) % track.length];
+    leg.exit = [0, 1].map((axis) => joinSpeed(speed(leg, axis), speed(next, axis)));
+    next.entry = leg.exit;
+  });
+  const chapters = [
+    [0, 0.5, "Three physical monitors", "Follow the pointer through the left edge into Mixer."],
+    [1.7, 2.8, "Mixer on the left", "The left monitor and its virtual page share one pointer."],
+    [4.1, 4.6, "Return home", "The shortcut brings every physical monitor home."],
+    [5.8, 7, "Timeline above the left", "The left monitor opens Timeline. Move across to the center."],
+    [
+      7.9,
+      9,
+      "Cross the shared border",
+      "Timeline stays on the left as the pointer reaches the field note.",
+    ],
+    [10.4, 12.6, "Carry the note up", "Follow its title bar through the center monitor’s top edge."],
+    [15.6, 16.1, "Return home", "The field note stays on the purple Notes page."],
+    [17.4, 18.8, "Revisit Notes", "The same note is waiting where you left it."],
+    [
+      19.6,
+      21.6,
+      "Bring the note back",
+      "Drag through the lower edge to return it to the center desktop.",
+    ],
+    [
+      24.4,
+      26.9,
+      "Levels above the right",
+      "Move through the portrait monitor’s top edge to open Levels.",
+    ],
+    [28.3, 28.8, "Return home", "The portrait monitor is back on its home desktop."],
+    [30, 31.2, "Palette on the right", "The portrait monitor now shows the page beyond its right edge."],
+    [32.6, 33.2, "Back across the desk", "Return home, then cross both shared borders."],
   ];
+  scrub.max = String(duration - 0.01);
   function state(t) {
-    const [_,page,points] = routes.findLast(r => r[0]<=t);
-    const pointer = path(t,points), held = t>=14.35 && t<18.6;
-    const notePage = t<16.5?"home":"top";
-    const note = held ? [pointer[0]-.21,pointer[1]-.04] :
-      notePage==="home"?[.26,.42]:[.28,.46];
-    return {page,pointer,held,notePage,note,t};
+    const leg = track.find((segment) => t < segment.end) || track.at(-1);
+    const u = (t - leg.start) / (leg.end - leg.start);
+    const blend = u * u * (3 - 2 * u),
+      span = leg.end - leg.start;
+    const pointer = leg.from.map(
+      (v, i) =>
+        v +
+        (leg.to[i] - v) * blend +
+        span * (leg.entry[i] * u * (1 - u) * (1 - u) - leg.exit[i] * u * u * (1 - u)),
+    );
+    const held = (t >= 10.4 && t < 14.4) || (t >= 19.6 && t < 22.8);
+    // Home occupies y=0..1. Notes occupies y=-1..0. Both screens clip
+    // the same moving rectangle, so its leading edge arrives before its tail.
+    let note = [0.3, 0.4];
+    if (held) note = [pointer[0] - 0.18, pointer[1] - 0.05 - (leg.page === "notes" ? 1 : 0)];
+    else if (t >= 14.4 && t < 19.6) note = [0.34, -0.58];
+    return { ...leg, pointer, held, note, keys: t - leg.lastHome < 1.45 };
   }
 
-  const W=720, H=437;
-  const slots = {
-    left:[24,158,181,101],top:[274,27,172,97],right:[515,158,181,101],
-    main:[247,146,226,127]
-  };
-  function rect(x,y,w,h,fill){ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);}
-  function line(x,y,xx,yy,color,width=1,dash=[]){
-    ctx.beginPath();ctx.setLineDash(dash);ctx.moveTo(x,y);ctx.lineTo(xx,yy);
-    ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();ctx.setLineDash([]);
+  // All positions live in one desk map. The landscape monitors share a
+  // baseline; the portrait panel shares their vertical midpoint.
+  function layout(compact) {
+    const W = compact ? 480 : 960,
+      H = compact ? 304 : 408;
+    const boxes = compact
+      ? {
+          physical: [
+            [89, 175, 107, 64],
+            [202, 175, 107, 64],
+            [315, 156, 57, 102],
+          ],
+          mixer: [5, 184, 72, 45],
+          timeline: [98, 70, 89, 54],
+          notes: [211, 70, 89, 54],
+          levels: [324, 49, 39, 75],
+          palette: [390, 157, 60, 100],
+        }
+      : {
+          physical: [
+            [200, 202, 222, 125],
+            [430, 202, 222, 125],
+            [660, 167, 110, 195],
+          ],
+          mixer: [14, 218, 159, 91],
+          timeline: [229, 44, 164, 92],
+          notes: [459, 44, 164, 92],
+          levels: [685, 27, 60, 109],
+          palette: [809, 174, 100, 181],
+        };
+    return { W, H, boxes };
   }
-  let small=false;
-  function label(t,x,y,color,size=13,align="center"){
-    ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";
-    ctx.font="550 "+(small?size*1.55:size)+"px Consolas, monospace";ctx.fillText(t,x,y);
-  }
-  // Render the four desktop artworks once. A physical screen copies precisely
-  // the same artwork as its selected page, including its app and wallpaper.
-  const wallpapers = new Map();
-  function artwork(key) {
-    if(wallpapers.has(key)) return wallpapers.get(key);
-    const c=document.createElement("canvas");c.width=400;c.height=224;
-    const g=c.getContext("2d"), p=pages[key];g.scale(2,2);
-    g.fillStyle=p.dark;g.fillRect(0,0,200,112);
-    const grad=g.createLinearGradient(0,0,194,112);
-    grad.addColorStop(0,p.bg);grad.addColorStop(1,p.dark);g.fillStyle=grad;g.fillRect(0,0,200,112);
-    g.strokeStyle=p.accent;g.globalAlpha=.28;g.lineWidth=.65;
-    for(let j=-10;j<35;j++){
-      g.beginPath();for(let x=0;x<=202;x+=3){let y=j*4+17*Math.sin(x/50+j*.045)+8*Math.sin(x/22-j*.05);if(!x)g.moveTo(x,y);else g.lineTo(x,y);}g.stroke();
-    }
-    g.globalAlpha=1;
-    if(key!=="home"){
-      g.fillStyle=p.dark;g.fillRect(30,21,139,73);
-      g.strokeStyle=p.accent;g.lineWidth=.8;g.strokeRect(30.5,21.5,138,72);
-      g.fillStyle=p.accent;g.font="bold 13px Segoe UI";g.textAlign="left";g.fillText(p.name,39,38);
-      if(key==="left"){
-        for(let i=0;i<25;i++){let h=8+Math.abs(Math.sin(i*.67)*Math.cos(i*.15))*31;
-          g.fillRect(40+i*4.65,65-h/2,2.8,h);}
-      }else if(key==="right"){
-        ["#f1b380","#e79379","#c76f79","#996d84","#746782"].forEach((color,i)=>{
-          g.fillStyle=color;g.fillRect(40+i*24,48,22,29);});
-      }else{
-        for(let i=0;i<3;i++){g.fillStyle=i===0?"#c2b5ff":"#9188ae";g.fillRect(41,49+i*12,5,5);g.fillRect(53,50+i*12,76-i*12,2);}
+  const textures = new Map();
+  function artwork(page, portrait) {
+    const id = page + (portrait ? "-p" : "");
+    if (textures.has(id)) return textures.get(id);
+    const art = document.createElement("canvas"),
+      w = portrait ? 110 : 200,
+      h = portrait ? 192 : 112;
+    art.width = w * 2;
+    art.height = h * 2;
+    const g = art.getContext("2d");
+    g.scale(2, 2);
+    const p = pages[page],
+      grad = g.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, p.light);
+    grad.addColorStop(1, p.dark);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = p.ink;
+    g.globalAlpha = 0.19;
+    g.lineWidth = 0.7;
+    for (let y = -22; y < h + 24; y += 5) {
+      g.beginPath();
+      for (let x = 0; x <= w; x += 2) {
+        const wave = y + 9 * Math.sin(x / 31 + y / 29) + 4 * Math.sin(x / 17 - y / 27);
+        if (x === 0) g.moveTo(x, wave);
+        else g.lineTo(x, wave);
       }
+      g.stroke();
     }
-    wallpapers.set(key,c);return c;
-  }
-  function cursor(x,y,k,held) {
-    ctx.save();ctx.translate(x,y);ctx.scale(k,k);
-    if(held){ctx.beginPath();ctx.arc(0,0,10,0,2*Math.PI);ctx.fillStyle="#ffffff48";ctx.fill();}
-    ctx.beginPath();ctx.moveTo(0,0);for(const [a,b] of [[2,19],[7,14],[11,22],[15,20],[11,12],[18,11]])ctx.lineTo(a,b);
-    ctx.closePath();ctx.fillStyle="#fff";ctx.fill();ctx.strokeStyle="#171926";ctx.lineWidth=1.4;ctx.stroke();ctx.restore();
-  }
-  function desktop(box,key,s,showCursor,showNote=true) {
-    const [x,y,w,h]=box;
-    ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
-    ctx.drawImage(artwork(key),x,y,w,h);
-    if(showNote && key===s.notePage){
-      const nx=x+s.note[0]*w,ny=y+s.note[1]*h,nw=w*.55,nh=h*.43;
-      rect(nx+1,ny+2,nw,nh,"#15162580");rect(nx,ny,nw,nh,"#f4eedf");
-      rect(nx,ny,nw,nh*.29,"#dad1bc");rect(nx+nw*.07,ny+nh*.10,nw*.25,nh*.05,"#736552");
-      ctx.fillStyle="#403d36";ctx.textAlign="left";ctx.textBaseline="middle";ctx.font="650 "+Math.max(6,w*.053)+"px Segoe UI";
-      ctx.fillText("Field note",nx+nw*.08,ny+nh*.53);
-      rect(nx+nw*.08,ny+nh*.76,nw*.60,Math.max(1,h*.013),"#b5aa90");
+    g.globalAlpha = 1;
+    if (page !== "home") {
+      const x = w * 0.13,
+        y = h * 0.19,
+        cw = w * 0.74,
+        ch = h * 0.62;
+      g.fillStyle = p.dark;
+      g.fillRect(x, y, cw, ch);
+      g.strokeStyle = p.ink;
+      g.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1);
+      g.save();
+      g.translate(x + cw * 0.12, y + ch * 0.18);
+      g.scale((cw * 0.76) / 100, (ch * 0.66) / 50);
+      g.fillStyle = p.ink;
+      if (page === "mixer") {
+        for (let i = 0; i < 23; i++) {
+          const bar = 8 + 35 * Math.abs(Math.sin(i * 0.48) * Math.cos(i * 0.16));
+          g.fillRect(i * 4.4, 25 - bar / 2, 2.9, bar);
+        }
+      } else if (page === "timeline") {
+        [
+          [0, 42],
+          [18, 52],
+          [46, 47],
+        ].forEach(([offset, width], i) => g.fillRect(offset, 6 + i * 15, width, 9));
+        g.fillRect(61, 0, 1.6, 50);
+      } else if (page === "notes") {
+        [82, 66, 45].forEach((width, i) => {
+          g.fillRect(0, 6 + i * 16, 5, 5);
+          g.fillRect(13, 7 + i * 16, width, 2.5);
+        });
+      } else if (page === "levels") {
+        [5, 8, 6, 4].forEach((count, i) => {
+          for (let j = 0; j < count; j++) g.fillRect(i * 26, 46 - j * 6, 17, 4);
+        });
+      } else {
+        ["#ffc29b", "#e79577", "#c6727a", "#a2728b", "#7f7398"].forEach((color, i) => {
+          g.fillStyle = color;
+          g.fillRect(0, i * 10, 100, 9);
+        });
+      }
+      g.restore();
     }
-    if(showCursor)cursor(x+s.pointer[0]*w,y+s.pointer[1]*h,Math.max(.36,w/191),s.held);
+    textures.set(id, art);
+    return art;
+  }
+  function fill(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+  function label(text, x, y, color, size) {
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = color;
+    ctx.font = "600 " + size + "px 'DM Sans', 'Segoe UI', sans-serif";
+    ctx.fillText(text, x, y);
+  }
+  function outline(box, color, thickness, dashed) {
+    const [x, y, w, h] = box;
+    ctx.setLineDash(dashed ? [4, 4] : []);
+    ctx.lineWidth = thickness;
+    ctx.strokeStyle = color;
+    ctx.strokeRect(x - 2, y - 2, w + 4, h + 4);
+    ctx.setLineDash([]);
+  }
+  function desktop(box, page, s, withNote) {
+    const [x, y, w, h] = box;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.drawImage(artwork(page, h > w), x, y, w, h);
+    if (withNote) {
+      const nx = x + w * s.note[0],
+        ny = y + h * (s.note[1] + (page === "notes" ? 1 : 0));
+      const nw = w * 0.58,
+        nh = h * 0.43;
+      fill(nx + 1, ny + 2, nw, nh, "#11131b66");
+      fill(nx, ny, nw, nh, "#f3eddf");
+      fill(nx, ny, nw, nh * 0.27, "#d4c9b3");
+      fill(nx + nw * 0.07, ny + nh * 0.1, nw * 0.25, nh * 0.045, "#796f5b");
+      label("Field note", nx + nw * 0.41, ny + nh * 0.57, "#3b392f", Math.max(6, w * 0.062));
+      fill(nx + nw * 0.08, ny + nh * 0.78, nw * 0.6, 1, "#b6ab93");
+    }
     ctx.restore();
   }
-  function physical(box,key,s,active,showNote=true) {
-    const [x,y,w,h]=box;
-    rect(x+w*.46,y+h,w*.08,9,"#717787");rect(x+w*.34,y+h+8,w*.32,3,"#9499a7");
-    rect(x-4,y-4,w+8,h+8,"#a3a7b3");rect(x-2,y-2,w+4,h+4,"#13151d");
-    desktop(box,key,s,active,showNote);
-  }
-  function virtual(key,s) {
-    const box=slots[key], [x,y,w,h]=box,p=pages[key],active=s.page===key;
-    ctx.strokeStyle=active?p.accent:"#858796";ctx.lineWidth=active?2.5:1.3;ctx.setLineDash([5,4]);
-    ctx.strokeRect(x-4,y-4,w+8,h+8);ctx.setLineDash([]);
-    desktop(box,key,s,active);
-    label("Virtual · "+p.name,x+w/2,key==="top"?y-13:y+h+17,active?"#fff":p.accent,13);
-  }
-  function draw(t) {
-    const bounds=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);
-    small=bounds.width<460;
-    const width=Math.round(bounds.width*ratio),height=Math.round(width*H/W);
-    if(canvas.width!==width || canvas.height!==height){canvas.width=width;canvas.height=height;}
-    ctx.setTransform(width/W,0,0,height/H,0,0);
-    const s=state(t);
-    rect(0,0,W,H,"#1a1c26");
-    for(let i=0;i<W;i+=24)line(i,0,i,303,"#242630",.6);
-    for(let j=0;j<303;j+=24)line(0,j,W,j,"#242630",.6);
-    const source=pages[s.page].accent;
-    line(207,209,243,209,s.page==="left"?source:"#626779",1.5,[3,4]);
-    line(477,209,511,209,s.page==="right"?source:"#626779",1.5,[3,4]);
-    line(360,128,360,141,s.page==="top"?source:"#626779",1.5,[3,4]);
-    virtual("left",s);virtual("right",s);virtual("top",s);
-    physical(slots.main,s.page,s,true);
-    label("Physical · "+pages[s.page].name,360,300,"#eff0fa",15);
-    line(0,318,W,318,"#414452");
-    label("Three-monitor desk",20,348,"#edeefa",15,"left");
-    label(s.page==="left"?"Left shows Mixer":s.page==="right"?"Right shows Palette":s.page==="top"?"Center shows Notes":"All panels home",20,374,"#b6bbce",13,"left");
-    const mini=[[266,347,126,71],[403,347,126,71],[541,334,48,85]];
-    // On a three-panel desk the outside left/right edge belongs to the outer
-    // physical panel. The top edge and the carried note belong to the center.
-    let host=s.page==="left"?0:s.page==="right"?2:1;
-    let miniPointer=s.pointer;
-    if(s.page==="home" && t<13.6){
-      // Travel across the real shared borders before reaching an exposed edge.
-      let x;
-      if(t<3.65) x=path(t,[[0,1.60,.5],[2,1.52,.5],[3.3,.01,.5]])[0];
-      else if(t<9.1) x=path(t,[[6.65,.01,.5],[7.5,1.50,.5],[8.8,2.99,.5]])[0];
-      else x=path(t,[[12.1,2.99,.5],[13.6,1.47,.5]])[0];
-      host=Math.min(2,Math.floor(x));miniPointer=[x-host,s.pointer[1]];
+  function drawPointer(box, s) {
+    const [x, y, w, h] = box;
+    ctx.save();
+    ctx.translate(x + s.pointer[0] * w, y + s.pointer[1] * h);
+    const scale = w < 115 ? 0.76 : 1;
+    ctx.scale(scale, scale);
+    if (s.held) {
+      ctx.fillStyle = "#ffffff55";
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, 2 * Math.PI);
+      ctx.fill();
     }
-    mini.forEach((box,i)=>physical(box,i===host?s.page:"home",{...s,pointer:miniPointer},i===host,i===1));
-    panel.dataset.page=s.page;
-    panel.dataset.drag=s.held?"held":"released";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(1, 17);
+    ctx.lineTo(5, 13);
+    ctx.lineTo(9, 20);
+    ctx.lineTo(12, 18);
+    ctx.lineTo(8, 11);
+    ctx.lineTo(15, 10);
+    ctx.closePath();
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.strokeStyle = "#141722";
+    ctx.lineWidth = 1.45;
+    ctx.stroke();
+    ctx.restore();
+  }
+  function draw(s) {
+    const width = canvas.clientWidth,
+      compact = width < 640,
+      ratio = Math.min(devicePixelRatio || 1, 2);
+    const { W, H, boxes } = layout(compact),
+      height = (width * H) / W;
+    const px = Math.round(width * ratio),
+      py = Math.round(height * ratio);
+    if (canvas.width !== px || canvas.height !== py) {
+      canvas.width = px;
+      canvas.height = py;
+    }
+    ctx.setTransform(px / W, 0, 0, py / H, 0, 0);
+    fill(0, 0, W, H, "#1a1c26");
+    ctx.fillStyle = grid;
+    ctx.fillRect(0, 0, W, H);
+    const size = compact ? Math.max(14, (11 * W) / width) : 14;
+    for (const [page, index, edge] of [
+      ["mixer", 0, "left"],
+      ["timeline", 0, "top"],
+      ["notes", 1, "top"],
+      ["levels", 2, "top"],
+      ["palette", 2, "right"],
+    ]) {
+      const box = boxes[page],
+        [x, y, w, h] = box,
+        [hx, hy, hw, hh] = boxes.physical[index];
+      const active = s.desktops[index] === page,
+        accent = pages[page].ink;
+      ctx.beginPath();
+      if (edge === "top") {
+        ctx.moveTo(x + w / 2, y + h + 3);
+        ctx.lineTo(hx + hw / 2, hy - 3);
+      } else if (edge === "left") {
+        ctx.moveTo(x + w + 3, hy + hh / 2);
+        ctx.lineTo(hx - 3, hy + hh / 2);
+      } else {
+        ctx.moveTo(hx + hw + 3, hy + hh / 2);
+        ctx.lineTo(x - 3, hy + hh / 2);
+      }
+      ctx.strokeStyle = active ? accent : "#636679";
+      ctx.lineWidth = active ? 1.8 : 1;
+      ctx.setLineDash([3, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      outline(box, active ? accent : "#868896", active ? 2.6 : 1.2, true);
+      desktop(box, page, s, page === "notes");
+      label(pages[page].name, x + w / 2, y - (compact ? 13 : 12), accent, size);
+    }
+    boxes.physical.forEach((box, i) => {
+      const [x, y, w, h] = box,
+        page = s.desktops[i],
+        active = i === s.host;
+      fill(x + w * 0.46, y + h + 2, w * 0.08, 7, "#828695");
+      fill(x + w * 0.31, y + h + 8, w * 0.38, 3, "#9da0b0");
+      outline(
+        box,
+        active ? (page === "home" ? "#eff1ff" : pages[page].ink) : "#8b8d9d",
+        active ? 3.2 : 1.6,
+        false,
+      );
+      desktop(box, page, s, i === 1 && (page === "home" || page === "notes"));
+      const name = page === "home" || compact ? hosts[i] : hosts[i] + " · " + pages[page].name;
+      label(name, x + w / 2, y + h + 23, active ? "#ffffff" : "#b9bcc9", size);
+    });
+    if (s.page !== "home") drawPointer(boxes[s.page], s);
+    drawPointer(boxes.physical[s.host], s);
   }
 
-  let t=0, playing=!reduced.matches, frame=0,last=0,inView=true,chapter=-1;
-  const scrub=document.querySelector("#tour-time");
-  function paint(){
-    const idx=chapters.findLastIndex(x=>x[0]<=t);
-    if(chapter!==idx){
-      chapter=idx;title.textContent=chapters[idx][1];copy.textContent=chapters[idx][2];
-      canvas.setAttribute("aria-label",title.textContent+". "+copy.textContent);
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 18;
+  const dots = tile.getContext("2d");
+  dots.fillStyle = "#30323d";
+  dots.fillRect(12, 12, 1, 1);
+  const grid = ctx.createPattern(tile, "repeat");
+  let t = 0,
+    playing = !reduced.matches,
+    frame = 0,
+    last = 0,
+    inView = true;
+  function paint() {
+    const s = state(t),
+      chapter = chapters.findLast((row) => row[0] <= t);
+    if (title.textContent !== chapter[2] || copy.textContent !== chapter[3]) {
+      title.textContent = chapter[2];
+      copy.textContent = chapter[3];
     }
-    draw(t);scrub.value=String(t);scrub.setAttribute("aria-valuetext",chapters[idx][1]);
-    pause.textContent=playing?"Pause":"Play";
-    pause.setAttribute("aria-label",playing?"Pause desk animation":"Play desk animation");
+    draw(s);
+    keys.hidden = !s.keys;
+    panel.dataset.page = s.page;
+    panel.dataset.host = hosts[s.host];
+    panel.dataset.drag = s.held ? "held" : "released";
+    canvas.setAttribute(
+      "aria-label",
+      hosts[s.host] + " monitor, " + pages[s.page].name + ". " + chapter[3],
+    );
+    scrub.value = String(t);
+    scrub.setAttribute("aria-valuetext", chapter[2]);
+    pause.textContent = playing ? "Pause" : "Play";
+    pause.setAttribute("aria-label", playing ? "Pause desk animation" : "Play desk animation");
   }
-  function tick(now){
-    if(last)t=(t+Math.min((now-last)/1000,.12))%duration;
-    last=now;paint();frame=requestAnimationFrame(tick);
+  function tick(now) {
+    if (last) t = (t + Math.min((now - last) / 1000, 0.12)) % duration;
+    last = now;
+    paint();
+    frame = requestAnimationFrame(tick);
   }
-  function schedule(){
-    cancelAnimationFrame(frame);last=0;paint();
-    if(playing && inView && !document.hidden)frame=requestAnimationFrame(tick);
+  function schedule() {
+    cancelAnimationFrame(frame);
+    last = 0;
+    paint();
+    if (playing && inView && !document.hidden) frame = requestAnimationFrame(tick);
   }
-  pause.onclick=()=>{playing=!playing;schedule();};
-  scrub.oninput=()=>{t=Number(scrub.value);playing=false;schedule();};
-  document.querySelector("#tour-next").onclick=()=>{
-    t=chapters[(chapter+1)%chapters.length][0];playing=false;
-    // Jump to a settled representative frame when stepping through the tour.
-    t=[.5,5,10.5,17.5,21,26][chapters.findLastIndex(x=>x[0]<=t)];schedule();
+  pause.onclick = () => {
+    playing = !playing;
+    schedule();
   };
-  reduced.addEventListener("change",()=>{playing=!reduced.matches;schedule();});
-  document.addEventListener("visibilitychange",schedule);
-  new ResizeObserver(()=>paint()).observe(canvas.parentElement);
-  new IntersectionObserver(([entry])=>{inView=entry.isIntersecting;schedule();}).observe(panel);
+  scrub.oninput = () => {
+    t = Number(scrub.value);
+    playing = false;
+    schedule();
+  };
+  document.querySelector("#tour-next").onclick = () => {
+    const next = (chapters.findLastIndex((row) => row[0] <= t) + 1) % chapters.length;
+    t = chapters[next][1];
+    playing = false;
+    schedule();
+  };
+  reduced.addEventListener("change", () => {
+    playing = !reduced.matches;
+    schedule();
+  });
+  document.addEventListener("visibilitychange", schedule);
+  new ResizeObserver(paint).observe(canvas.parentElement);
+  new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    schedule();
+  }).observe(panel);
   schedule();
 })();
