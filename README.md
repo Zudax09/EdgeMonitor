@@ -63,6 +63,7 @@ Click the EdgeMonitor icon beside the clock or press **Ctrl+Alt+M**. To visit a 
 | **Open Windows Display Settings…** | Open the Windows diagram to identify, arrange, or extend displays. |
 | **Refresh the display list** | Ask EdgeMonitor to read the current Windows layout again. |
 | **Extend disconnected virtual displays** | Attach installed virtual displays that Windows has disconnected from the desktop. |
+| **Restart as administrator for elevated apps…** | Approve the Windows prompt to use edge gestures while Task Manager or another administrator app has focus. This option appears when EdgeMonitor is running with regular permissions. |
 | **Install the virtual display driver…** | Start the bundled driver setup. Appears when EdgeMonitor sees no active virtual displays. |
 | **Clear all page assignments…** | After confirmation, return every panel home and free every saved page for reassignment. Windows stay on their displays. |
 
@@ -76,6 +77,10 @@ The built-in test draws animated color bars on the virtual display. It reports t
 
 <details>
 <summary><strong>Display setup and troubleshooting</strong></summary>
+
+**If switching stops while Task Manager has focus**, click a regular window to restore gestures. Windows can stop delivering relative mouse movement to EdgeMonitor while an elevated app is active. If Windows itself moves your pointer onto an assigned virtual display, EdgeMonitor follows it and shows the page on its assigned monitor. Move back onto that monitor’s physical desktop to return home.
+
+For full gesture control with elevated apps, choose **Display setup and repair → Restart as administrator for elevated apps…** and approve the Windows prompt. This applies to the current session. Exit EdgeMonitor and launch it normally to return to regular permissions. **Display status and timing** shows the current permission level.
 
 Open **Display status and timing** and compare its counts with Windows Display Settings. If Windows shows a detached virtual display, open **Display setup and repair**, choose **Extend disconnected virtual displays**, then **Refresh the display list**. If the driver is installed but Windows shows no virtual monitors, check the virtual adapter in Device Manager and its configured modes. Keep a physical panel as the main display.
 

@@ -30,6 +30,7 @@ Click the tray icon beside the clock or press Ctrl+Alt+M. If that shortcut is in
 - Test frame rate and colors (5 seconds) measures the virtual page under the pointer.
 - Display status and timing shows display modes, active pages, and your latest test result.
 - Display setup and repair groups Windows Display Settings, refreshing the display list, extending disconnected virtual displays, and driver installation if none are active. Clear all page assignments asks before resetting all saved directions.
+- Restart as administrator for elevated apps is under Display setup and repair. Use it for full gestures while Task Manager or another administrator window has focus. Approve the Windows prompt for this session. Launch normally next time to use regular permissions.
 - Exit EdgeMonitor closes the app and its views. The virtual driver stays installed.
 
 Test the picture and frame rate on a panel
@@ -39,6 +40,8 @@ Switch that panel to a virtual page. With the pointer on the page, press Ctrl+Al
 The capture-to-submit figure measures software time from the Windows capture timestamp to submission. Panel scan-out, pixel response, and mouse-to-photon delay require external measurement. The color check samples the GPU buffer before the monitor. HDR uses an scRGB output path and the exact 8-bit sample test is available in SDR.
 
 Display behavior
+
+Windows may withhold mouse movement from EdgeMonitor while an elevated window has focus. If Windows carries the pointer onto an assigned virtual display, EdgeMonitor shows its page automatically. Crossing back onto that physical monitor brings it home. For other edges, click a regular window to resume gestures or use the administrator restart above.
 
 EdgeMonitor uses Windows Graphics Capture, Direct3D 11 and a flip-model swap chain. At matching dimensions it copies the GPU texture pixel for pixel. The regular frame path uses no video codec, network transport or CPU pixel readback. The Windows compositor, GPU and display refresh timing determine the achieved frame rate and latency. Windows content protection and secure desktops can limit capture.
 

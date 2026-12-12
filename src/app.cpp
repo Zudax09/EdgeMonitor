@@ -25,6 +25,7 @@ constexpr UINT launchDemo=WM_APP+20;
 constexpr UINT_PTR rescanTimer=2, healthTimer=3, tourTimer=4;
 constexpr int goHome=1, pauseNav=2, scanNow=3, openSettings=4, installDriver=5, diagnostics=6, forgetPages=7, quitApp=8;
 constexpr int light=10, medium=11, firm=12, videoTest=13, extendDisplays=14, demoCommand=15, selectPage=100;
+constexpr int restartAdmin=16;
 HINSTANCE instance;
 HWND controller;
 UINT taskbarCreated;
@@ -35,6 +36,8 @@ std::wstring controlsHint=L"Ctrl+Alt+M opens controls.";
 std::wstring lastNotice;
 ULONGLONG noticeTime=0;
 bool nativeTravel=false, paused=false, suspended=false, menuUp=false, ownsClip=false, ready=false;
+bool elevated=false, restrictedFocus=false;
+std::wstring followedSource;
 RECT owned{};
 RECT fullDesktop{};
 int pointerHost=-1, threshold=48;
@@ -49,6 +52,7 @@ struct View {
     std::wstring source;
     Point cell{}, entry{};
     std::optional<Point> sampledCursor;
+    bool followPointer=false;
     UINT id=0;
     HWND window=nullptr;
     ULONGLONG started=GetTickCount64();
@@ -180,7 +184,7 @@ void releaseClip(){
     ownsClip=false;
 }
 void applyFence(){
-    if(!enabled() || pointerHost<0 || externalClip()) return;
+    if(restrictedFocus || !enabled() || pointerHost<0 || externalClip()) return;
     auto region=desk::bounds(geometry);
     nativeTravel=!hosts[pointerHost].shown;
     if(nativeTravel) for(const auto& v:virtuals) region=desk::excludeOutput(region,hosts[pointerHost].d.rect,v.rect);
@@ -286,7 +290,7 @@ void back(int index,Point local){
     h.pending.reset();h.shown.reset();
     if(active) place(index,{h.d.rect.left+local.x,h.d.rect.top+local.y});else fence();
 }
-void activate(int index,Point cell,Point local){
+void activate(int index,Point cell,Point local,bool followPointer=false){
     if(index<0 || index>=int(hosts.size())) return;
     if(cell==Point{}){back(index,local);return;}
     if(!enabled()) return;
@@ -311,6 +315,7 @@ void activate(int index,Point cell,Point local){
         if(tour && tour->source.empty() && host->d.key==tour->host)
             tour->pageDesk.showDesk(target->rect,L"The same window enters from below.");
         auto v=std::make_unique<View>(); v->source=target->key;v->cell=cell;v->entry=local;v->id=++generation;
+        v->followPointer=followPointer;
         auto r=host->d.rect;
         v->window=CreateWindowExW(WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST,L"EdgeMonitorOutput",L"EdgeMonitor view",WS_POPUP|WS_CLIPCHILDREN,
             r.left,r.top,r.width(),r.height(),nullptr,nullptr,instance,nullptr);
@@ -329,12 +334,21 @@ void frame(UINT id){
             if(!v->render->present() || !pending) return;
             auto* src=source(v->source);
             if(!src) throw std::runtime_error("Display disconnected");
+            if(v->followPointer && !src->rect.contains(cursor())){
+                h.pending.reset();
+                return;
+            }
             auto r=h.d.rect;
             SetWindowPos(v->window,HWND_TOPMOST,r.left,r.top,r.width(),r.height(),SWP_NOACTIVATE|SWP_SHOWWINDOW);
             bool active=pointerHost==static_cast<int>(i);
             if(active) releaseClip();
             h.shown=std::move(h.pending);
-            if(active) place(i,onPage(h,{r.left+v->entry.x,r.top+v->entry.y}));else fence();
+            if(v->followPointer){
+                pointerHost=int(i);
+                nativeTravel=false;
+                v->sampledCursor=cursor();
+                fence();
+            }else if(active) place(i,onPage(h,{r.left+v->entry.x,r.top+v->entry.y}));else fence();
             remember(h,*v);problem.clear();return;
         }catch(const std::exception& e){
             problem=wide(e.what());
@@ -376,11 +390,100 @@ bool crossPanel(int index,Point p,Edge edge){
     else place(next,onPage(hosts[next],crossed));
     return true;
 }
+bool processElevated(HANDLE process){
+    HANDLE token=nullptr;
+    if(!OpenProcessToken(process,TOKEN_QUERY,&token)) return false;
+    TOKEN_ELEVATION elevation{};
+    DWORD bytes=0;
+    bool ok=GetTokenInformation(token,TokenElevation,&elevation,sizeof(elevation),&bytes);
+    CloseHandle(token);
+    return ok && elevation.TokenIsElevated;
+}
+bool foregroundElevated(){
+    if(elevated) return false;
+    DWORD pid=0;
+    GetWindowThreadProcessId(GetForegroundWindow(),&pid);
+    static DWORD previous=0;
+    static bool higher=false;
+    if(pid!=previous){
+        previous=pid;
+        HANDLE process=pid?OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid):nullptr;
+        higher=process && processElevated(process);
+        if(process) CloseHandle(process);
+    }
+    return higher;
+}
+void updateFocus(bool restricted){
+    if(restricted==restrictedFocus) return;
+    restrictedFocus=restricted;
+    followedSource.clear();
+    pressure.reset();
+    releaseClip();
+    if(!enabled() || tour || probe || externalClip()) return;
+    auto p=cursor();
+    pointerHost=locate(p);
+    if(!restricted && pointerHost<0){
+        for(const auto& h:hosts){
+            if(!h.pending || !h.pending->followPointer) continue;
+            auto* target=source(h.pending->source);
+            if(target && target->rect.contains(p)) return;
+        }
+        auto primary=std::find_if(hosts.begin(),hosts.end(),[](const Host& h){return h.d.primary;});
+        int index=primary==hosts.end()?0:int(primary-hosts.begin());
+        place(index,onPage(hosts[index],hosts[index].d.rect.clamp(p)));
+    }else if(!restricted){
+        auto& h=hosts[pointerHost];
+        if(h.shown && h.d.rect.contains(p)) place(pointerHost,onPage(h,p));
+        else fence();
+    }
+}
+// An elevated foreground window can suppress background raw input and deny
+// SetCursorPos. Follow actual Windows crossings without moving the pointer.
+void followDesktop(Point p){
+    for(size_t i=0;i<hosts.size();++i){
+        auto& h=hosts[i];
+        if(h.pending && h.pending->followPointer){
+            auto* v=source(h.pending->source);
+            if(!v || !v->rect.contains(p)) h.pending.reset();
+        }
+        if(h.d.rect.contains(p)){
+            if(h.shown || pointerHost!=int(i) || !nativeTravel){
+                h.shown.reset();
+                pointerHost=int(i);
+                nativeTravel=true;
+                guardOutputs();
+            }
+        }
+    }
+    for(const auto& page:pages){
+        auto* v=source(page.source);
+        if(!v || !v->rect.contains(p)) continue;
+        if(followedSource==page.source) return;
+        followedSource=page.source;
+        for(size_t i=0;i<hosts.size();++i){
+            auto& h=hosts[i];
+            if(h.d.key!=page.host) continue;
+            if(h.shown && h.shown->source==page.source){
+                h.shown->sampledCursor=p;
+                if(pointerHost!=int(i) || nativeTravel){
+                    pointerHost=int(i);
+                    nativeTravel=false;
+                    guardOutputs();
+                }
+            }else if(!h.pending){
+                activate(int(i),page.cell,{},true);
+            }
+            return;
+        }
+    }
+    followedSource.clear();
+}
 bool watchPageCursor(){
     return !tour && !probe && enabled() &&
-        std::any_of(hosts.begin(),hosts.end(),[](const Host& h){return bool(h.shown);});
+        (restrictedFocus || std::any_of(hosts.begin(),hosts.end(),[](const Host& h){return bool(h.shown);}));
 }
 void samplePageCursor(){
+    if(restrictedFocus){followDesktop(cursor());return;}
     if(externalClip()) return;
     auto p=cursor();
     if(nativeTravel){
@@ -408,6 +511,7 @@ void samplePageCursor(){
     }
 }
 void motion(Point delta){
+    if(restrictedFocus) return;
     RECT clipNow{};
     if(tour || probe || !enabled() || (!delta.x && !delta.y) || externalClip(clipNow)){pressure.reset();return;}
     Point p=cursor();
@@ -457,6 +561,17 @@ bool setup(){
     }
     installer=request.hProcess;
     return true;
+}
+void restartAsAdmin(){
+    auto exe=(fs::path(moduleDirectory())/L"EdgeMonitor.exe").wstring();
+    SHELLEXECUTEINFOW request{sizeof(request)};
+    request.hwnd=controller;
+    request.lpVerb=L"runas";
+    request.lpFile=exe.c_str();
+    request.lpParameters=L"--restart-elevated";
+    request.nShow=SW_SHOWNORMAL;
+    if(ShellExecuteExW(&request)) DestroyWindow(controller);
+    else notify(L"EdgeMonitor is still running with regular permissions.");
 }
 std::wstring location(Point p){
     if(p==Point{}) return L"Home";
@@ -554,6 +669,7 @@ bool setPosition(const Page& choice){
 std::wstring details(){
     std::wostringstream s;s<<std::fixed<<std::setprecision(2);
     s<<L"Physical displays  "<<hosts.size()<<L" / 3\nVirtual displays  "<<virtuals.size()<<L"\n\n";
+    s<<(elevated?L"Running as administrator\n\n":L"Running with regular permissions\n\n");
     for(auto& h:hosts){
         s<<h.d.device<<L"   "<<h.d.name<<L"\n"<<h.d.rect.width()<<L" × "<<h.d.rect.height()<<L" at "<<h.d.hz
          <<L" Hz   ("<<h.d.rect.left<<L", "<<h.d.rect.top<<L")   "<<location(cellOf(h))<<L"\n";
@@ -685,6 +801,7 @@ void menu(){
     AppendMenuW(setupMenu,MF_STRING,openSettings,L"Open Windows Display Settings…");
     AppendMenuW(setupMenu,MF_STRING,scanNow,L"Refresh the display list");
     AppendMenuW(setupMenu,MF_STRING,extendDisplays,L"Extend disconnected virtual displays");
+    if(!elevated) AppendMenuW(setupMenu,MF_STRING,restartAdmin,L"Restart as administrator for elevated apps…");
     if(virtuals.empty()) AppendMenuW(setupMenu,MF_STRING,installDriver,L"Install the virtual display driver…");
     AppendMenuW(setupMenu,MF_SEPARATOR,0,nullptr);
     AppendMenuW(setupMenu,MF_STRING,forgetPages,L"Clear all page assignments…");
@@ -708,6 +825,7 @@ void menu(){
         case goHome: homes();break;
         case pauseNav: setPaused(!paused);break;
         case scanNow: scan();break;
+        case restartAdmin: restartAsAdmin();if(IsWindow(controller)) fence();return;
         case extendDisplays: {
             int added=extendVirtualDisplays();scan();
             notify(added?L"Extended virtual displays are ready.":L"No detached virtual displays were found. Check Extend in Windows Display Settings.");break;
@@ -765,7 +883,7 @@ void drawProbe(){
     probe.reset();
 }
 void health(){
-    if(nativeTravel && enabled() && ownsClip && pointerHost>=0 && !externalClip()){
+    if(!restrictedFocus && nativeTravel && enabled() && ownsClip && pointerHost>=0 && !externalClip()){
         // Absolute input and programmatic pointer moves may not produce a
         // relative mouse packet. Recover a pointer that landed on a hidden output.
         auto p=cursor();
@@ -836,8 +954,17 @@ LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
 int WINAPI wWinMain(HINSTANCE app,HINSTANCE,LPWSTR args,int){
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);instance=app;
     if(std::wstring(args)==L"--install-driver") return driverSetup();
+    elevated=processElevated(GetCurrentProcess());
     const bool demoRequested=std::wstring(args)==L"--demo";
+    const bool restarting=elevated && std::wstring(args)==L"--restart-elevated";
     HANDLE mutex=CreateMutexW(nullptr,FALSE,L"Local\\EdgeMonitor.Controller.v1");
+    if(restarting){
+        for(int attempt=0;mutex && GetLastError()==ERROR_ALREADY_EXISTS && attempt<100;++attempt){
+            CloseHandle(mutex);
+            Sleep(50);
+            mutex=CreateMutexW(nullptr,FALSE,L"Local\\EdgeMonitor.Controller.v1");
+        }
+    }
     if(mutex && GetLastError()==ERROR_ALREADY_EXISTS && demoRequested){
         HWND existing=nullptr;
         for(int attempt=0;attempt<40 && !existing;++attempt){
@@ -871,6 +998,7 @@ int WINAPI wWinMain(HINSTANCE app,HINSTANCE,LPWSTR args,int){
         else controlsHint=L"The controls shortcuts are in use. Use the EdgeMonitor tray icon.";
     }
     WTSRegisterSessionNotification(controller,NOTIFY_FOR_THIS_SESSION);SetTimer(controller,healthTimer,500,nullptr);
+    restrictedFocus=foregroundElevated();
     ready=true;scan();
     if(pointerGuard::start()) SetPropW(controller,L"EdgeMonitor.HiddenOutputGuard",reinterpret_cast<HANDLE>(1));
     else {problem=L"Windows could not start the hidden-output mouse guard.";notify(problem);}
@@ -885,6 +1013,7 @@ int WINAPI wWinMain(HINSTANCE app,HINSTANCE,LPWSTR args,int){
         // when there are no further relative packets or capture notifications.
         auto now=GetTickCount64();
         DWORD timeout=watchPageCursor()?DWORD(nextCursorSample>now?nextCursorSample-now:0):INFINITE;
+        if(!elevated && enabled() && !tour && !probe) timeout=std::min(timeout,DWORD(60));
         auto wait=MsgWaitForMultipleObjectsEx(pacing?1:0,pacing?&pacing:nullptr,timeout,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
         if(wait==WAIT_FAILED) break;
         if(pacing && wait==WAIT_OBJECT_0) drawProbe();
@@ -893,10 +1022,12 @@ int WINAPI wWinMain(HINSTANCE app,HINSTANCE,LPWSTR args,int){
             TranslateMessage(&msg);DispatchMessageW(&msg);
         }
         now=GetTickCount64();
+        if(running && !menuUp && !tour && !probe && !suspended && now>=nextCursorSample)
+            updateFocus(foregroundElevated());
         if(running && now>=nextCursorSample && watchPageCursor()){
             samplePageCursor();
             nextCursorSample=now+16;
-        }
+        }else if(now>=nextCursorSample) nextCursorSample=now+32;
     }
     if(IsWindow(controller)) DestroyWindow(controller);
     pointerGuard::stop();RoUninitialize();CloseHandle(mutex);return 0;

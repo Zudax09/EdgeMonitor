@@ -1,4 +1,10 @@
-# EdgeMonitor 0.1.3
+# EdgeMonitor 0.1.4
+
+## Dragging Task Manager between displays
+
+While Task Manager has focus, Windows can withhold the mouse movement that normally triggers an edge gesture. EdgeMonitor now follows the pointer when Windows carries it onto an assigned virtual display and shows that page on its physical monitor. Normal gestures resume when you click a regular window.
+
+If the virtual display sits elsewhere in the Windows layout, choose **Display setup and repair → Restart as administrator for elevated apps…** to use the full set of gestures with administrator windows. This setting lasts for one session.
 
 ## A clearer tray menu
 
@@ -13,6 +19,10 @@ Hold a window by its title bar. Drag up through the center monitor’s top edge,
 The three-monitor animation opens with that round trip. It then shows how to leave the note on its page and come back for it. The Windows walkthrough also carries its own window out and back before the persistence and video tests. [Watch the three-monitor video](https://zudax09.github.io/EdgeMonitor/assets/three-monitor-desk.mp4) · [Download for Windows](docs/downloads/EdgeMonitor-Windows-x64.zip?raw=1)
 
 ## Tested on Windows
+
+On the three-monitor desk, Windows placed virtual Display 5 directly above the left physical monitor. With Task Manager focused, the pointer crossed onto Display 5 while the regular app received no relative mouse movement. In 0.1.4, a continuous title-bar drag brought Task Manager down to the left desktop and back onto Display 5 before the mouse button was released. Only the left monitor switched. After focus returned to a regular window, all three monitors responded to their assigned top edges without a display refresh.
+
+After restarting as administrator, the center monitor opened its assigned page while Task Manager retained focus. The page briefly closed and reopened during that test. The cause of that transition is still unconfirmed. The packaged demo measured 142.0 source and 88.2 submitted frames/s at 165.0 Hz. All three SDR color samples matched.
 
 On the installed 0.1.3 build, the two identical landscape panels appeared as **Left** and **Center**, with the portrait panel marked **Right**. We paused and resumed switching, opened the center monitor’s saved page from its submenu, and ran **Test frame rate and colors (5 seconds)** there. The 165.0 Hz panel measured 133.5 source and 78.5 submitted frames/s. All three SDR reference colors matched. The Home command returned all three physical monitors to their desktops, and all three virtual displays remained extended.
 
@@ -42,4 +52,4 @@ The final 0.1.1 ZIP was also extracted and run on this desk. Its five-second tes
 - The video test services presentation events during capture and reports timing only when the frame has a usable timestamp.
 - The controls offer **Ctrl+Alt+Shift+M** when another application owns **Ctrl+Alt+M**. The tray menu remains available.
 
-**Requirements** · Windows 11 x64 on an Intel or AMD PC, one to three physical monitors, and administrator access for initial driver setup. The app runs as a regular user.
+**Requirements** · Windows 11 x64 on an Intel or AMD PC, one to three physical monitors, and administrator access for initial driver setup. The app runs as a regular user by default.
