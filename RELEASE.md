@@ -1,4 +1,8 @@
-# EdgeMonitor 0.1.7
+# EdgeMonitor 0.1.8
+
+## Align the pointer between monitors
+
+Open **Align pointer between monitors** in the tray and choose a pair. Line up two numbered guides across the gap, then move the pointer to see a white preview. Saving adjusts pointer crossings and the Home guides together. Choose **Use Windows layout** to remove a correction. Calibration is optional and leaves the Windows layout untouched.
 
 ## A mouse-only way home
 
@@ -33,6 +37,8 @@ Hold a window by its title bar. Drag up through the center monitor’s top edge,
 The three-monitor animation opens with that round trip. It then shows how to leave the note on its page and come back for it. The Windows walkthrough also carries its own window out and back before the persistence and video tests. [Watch the three-monitor video](https://zudax09.github.io/EdgeMonitor/assets/three-monitor-desk.mp4) · [Download for Windows](docs/downloads/EdgeMonitor-Windows-x64.zip?raw=1)
 
 ## Tested on Windows
+
+Using a temporary profile on a landscape and portrait pair, I checked five mouse crossings in both directions, entered and left a virtual page across the corrected border, and confirmed the Home guides moved with it. Reset restored the original crossing. Isolated tests covered stacked and split edges, a single exposed strip, focus changes, pause, rotation, and simulated unplug and reconnect. Physical alignment across the bezels requires a visual check at the desk.
 
 Version 0.1.7 marked both exposed sections on the portrait screen. Crossing the shared middle still reached the center monitor. A separate test profile on the same PC put a page beyond the left monitor, whose whole right edge touches the center screen. A second push left brought a held window home without overlapping the center. The Windows controller tests also exercised three equal screens in a row, including a side page on the middle screen. Geometry tests covered vertical stacks, narrow gaps and fitted pages.
 

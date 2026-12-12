@@ -18,6 +18,10 @@ Leave an unobstructed return edge unmarked. When a neighboring panel shares that
 
 Shared pixels always lead to real neighbors. If the return edge offers too little space, mark the middle half of an exposed run, favoring the direction that opened the page. Preserve the remaining edge for deeper pages. Verify equal-height screens, offsets, stacked screens, fitted pages with black margins and a held-window return.
 
+## Pointer alignment
+
+Show two temporary charcoal surfaces with ticks along the facing edges. Number the mint and lavender guides so color is optional. A white line previews the crossing. Put matching actions on both panels, away from the seam. Allow dragging, one-pixel arrow-key adjustments and Escape to cancel. Keep edits temporary until Save. If the layout changes during editing, discard the preview. On a split edge, draw ticks only in the selected pair’s range.
+
 ## Owner feedback · 12 December 2026
 
 The owner described the launch page as “almost perfect” and specifically liked its simplicity. Preserve its light masthead, dark hero, typography, spacing and compact setup section when extending the site.

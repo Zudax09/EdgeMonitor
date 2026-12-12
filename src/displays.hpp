@@ -10,6 +10,7 @@ struct Display {
     desk::Rect rect{};
     bool virt=false, primary=false;
     double hz=0;
+    DWORD rotation=0;
 };
 // Allow the nominal integer mode for a near-integer physical panel clock.
 inline bool refreshMatches(double actual,double desired){

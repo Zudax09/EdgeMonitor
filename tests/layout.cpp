@@ -14,6 +14,47 @@ int main(){
     assert(!portrait.alternate && portrait.hints.size()==2);
     assert((portrait.hints[0]==Segment{Edge::left,-420,0}));
     assert((portrait.hints[1]==Segment{Edge::left,1080,1500}));
+    auto pairs=availablePairs(hosts);
+    assert(pairs.size()==2);
+    auto link=pairs[1];
+    assert(link.a==1 && link.b==2);
+    link.first[1]=178;link.second[1]=901;
+    for(int y=0;y<1080;++y){
+        auto next=crossing(hosts,{link},{1919,y},Edge::right);
+        assert(next.index==2 && next.dest.x==1920);
+        auto reverse=crossing(hosts,{link},next.dest,Edge::left);
+        assert(reverse.index==1 && reverse.dest.y==y);
+    }
+    auto adjusted=homeRoute(hosts,hosts[2],hosts[2],{1,0},{link});
+    assert(adjusted.hints.size()==2 && adjusted.hints[0].end==-63 && adjusted.hints[1].start==1143);
+    assert(availablePairs({{0,0,500,500},{500,500,1000,1000}}).empty());
+    for(bool stack:{false,true}) for(bool reverse:{false,true}){
+        auto turn=[&](Rect r){
+            if(reverse) r={-r.right,r.top,-r.left,r.bottom};
+            return stack?Rect{r.top,r.left,r.bottom,r.right}:r;
+        };
+        std::vector<Rect> split={turn({-1000,-800,0,800}),turn({0,-800,1200,0}),turn({0,0,1200,800})};
+        auto links=availablePairs(split);
+        assert(links.size()==3); // The two smaller displays also meet.
+        Edge e=stack?Edge::bottom:Edge::right;
+        if(reverse) e=opposite(e);
+        for(auto& l:links) if(l.a==0 || l.b==0){
+            l.first[reverse?0:1]+=30;l.second[reverse?0:1]-=30;
+            assert(l.valid(split));
+        }
+        for(int n=-800;n<800;++n){
+            int x=reverse?0:-1;
+            auto hit=crossing(split,links,stack?Point{n,x}:Point{x,n},e);
+            assert(hit.index==(n<0?1:2));
+            auto back=crossing(split,links,hit.dest,opposite(e));
+            assert(back.index==0 && std::abs(along(e,back.dest)-n)<=1);
+        }
+    }
+    for(int top:{0,-840}){
+        auto flush=hosts;flush[2]={1920,top,3000,top+1920};
+        auto route=homeRoute(flush,flush[2],flush[2],{1,0});
+        assert(!route.alternate && route.hints.size()==1 && route.hints.front().size()==840);
+    }
     // Letterboxing can make both exposed strips unreachable.
     auto narrow=homeRoute(hosts,hosts[2],{1920,200,3000,880},{1,0});
     assert(narrow.alternate && narrow.alternate->hits(Edge::right,{2999,540}));

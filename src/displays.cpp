@@ -105,7 +105,10 @@ static BOOL CALLBACK collect(HMONITOR hm,HDC,LPRECT,LPARAM data){
     if(d.key.empty()) d.key=d.device;
     if(d.name.empty()) d.name=d.device;
     DEVMODEW mode{}; mode.dmSize=sizeof(mode);
-    if(d.hz<=0 && EnumDisplaySettingsW(d.device.c_str(),ENUM_CURRENT_SETTINGS,&mode)) d.hz=mode.dmDisplayFrequency;
+    if(EnumDisplaySettingsW(d.device.c_str(),ENUM_CURRENT_SETTINGS,&mode)){
+        if(d.hz<=0) d.hz=mode.dmDisplayFrequency;
+        d.rotation=mode.dmDisplayOrientation;
+    }
     state.result.push_back(d); return TRUE;
 }
 std::vector<Display> displays(){

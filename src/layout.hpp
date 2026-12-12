@@ -126,6 +126,93 @@ inline int neighbor(const std::vector<Rect>& hosts, Point p, Edge e) {
     return -1;
 }
 inline bool vertical(Edge e){return e==Edge::left || e==Edge::right;}
+inline int along(Edge e,Point p){return vertical(e)?p.y:p.x;}
+inline int startOf(Edge e,Rect r){return vertical(e)?r.top:r.left;}
+inline int endOf(Edge e,Rect r){return vertical(e)?r.bottom:r.right;}
+inline Edge opposite(Edge e){
+    switch(e){
+        case Edge::left:return Edge::right;case Edge::right:return Edge::left;
+        case Edge::top:return Edge::bottom;default:return Edge::top;
+    }
+}
+// Two corresponding marks, in desktop pixels along the adjoining edges.
+struct Alignment {
+    int a,b;
+    Edge edge;
+    int first[2],second[2],lo[2],hi[2];
+    bool contains(int i,int n) const {return n>=lo[i] && n<hi[i];}
+    bool valid(const std::vector<Rect>& screens) const {
+        for(int i:{0,1}){
+            Rect r=screens[i?b:a];
+            if(lo[i]<startOf(edge,r) || hi[i]>endOf(edge,r) ||
+               !contains(i,first[i]) || !contains(i,second[i]) ||
+               second[i]-first[i]<48) return false;
+        }
+        int x=second[0]-first[0],y=second[1]-first[1];
+        return x<=4*y && y<=4*x;
+    }
+    int map(int side,int value) const {
+        int other=1-side;
+        auto n=std::int64_t(value-first[side])*(second[other]-first[other]);
+        int d=second[side]-first[side];
+        return first[other]+int((n+(n<0?-d/2:d/2))/d);
+    }
+};
+using Alignments=std::vector<Alignment>;
+inline Alignments availablePairs(const std::vector<Rect>& screens){
+    Alignments pairs;
+    for(int i=0;i<int(screens.size());++i) for(int j=0;j<int(screens.size());++j){
+        auto a=screens[i],b=screens[j];
+        for(auto edge:{Edge::right,Edge::bottom}){
+            if(vertical(edge)?a.right!=b.left:a.bottom!=b.top) continue;
+            int lo=std::max(startOf(edge,a),startOf(edge,b));
+            int hi=std::min(endOf(edge,a),endOf(edge,b));
+            if(hi<=lo) continue;
+            int gap=(hi-lo)/5;
+            pairs.push_back({i,j,edge,{lo+gap,lo+gap},{hi-1-gap,hi-1-gap},
+                             {startOf(edge,a),startOf(edge,b)},{endOf(edge,a),endOf(edge,b)}});
+        }
+    }
+    // Divide a split side at the Windows junction (or midpoint of the
+    // gap). A calibrated crossing must stay in its pair's slot both ways.
+    Alignments result;
+    for(auto p:pairs){
+        for(auto& q:pairs){
+            if(p.edge!=q.edge || (q.a==p.a && q.b==p.b)) continue;
+            if(p.a!=q.a && p.b!=q.b) continue;
+            int side=p.a==q.a?0:1;
+            auto other=screens[side?p.a:p.b],sibling=screens[side?q.a:q.b];
+            if(endOf(p.edge,other)<=startOf(p.edge,sibling))
+                p.hi[side]=std::min(p.hi[side],(endOf(p.edge,other)+startOf(p.edge,sibling))/2);
+            else p.lo[side]=std::max(p.lo[side],(endOf(p.edge,sibling)+startOf(p.edge,other))/2);
+        }
+        // On very short overlaps start with two handles on each available
+        // rail. Saving still needs two distinct, well-separated points.
+        if(!p.valid(screens)){
+            int gap=std::min({p.hi[0]-p.lo[0]-1,p.hi[1]-p.lo[1]-1,240});
+            for(int i:{0,1}){
+                p.first[i]=std::clamp(p.first[i]-gap/2,p.lo[i],p.hi[i]-1-gap);
+                p.second[i]=p.first[i]+gap;
+            }
+        }
+        if(p.valid(screens)) result.push_back(p);
+    }
+    return result;
+}
+struct Crossing { int index; Point dest; };
+inline Crossing crossing(const std::vector<Rect>& screens,const Alignments& links,Point p,Edge e){
+    Point dest=adjacent(p,e);
+    for(const auto& link:links){
+        bool forward=e==link.edge;
+        if(!forward && e!=opposite(link.edge)) continue;
+        if(!screens[forward?link.a:link.b].contains(p) || !link.contains(forward?0:1,along(e,p))) continue;
+        int target=forward?link.b:link.a;
+        int mapped=link.map(forward?0:1,along(e,p));
+        if(vertical(e)) dest.y=mapped;else dest.x=mapped;
+        return {link.contains(forward?1:0,mapped) && screens[target].contains(dest)?target:-1,dest};
+    }
+    return {neighbor(screens,p,e),dest};
+}
 struct Segment {
     Edge edge;
     int start,end;
@@ -138,14 +225,14 @@ struct Segment {
 };
 // Only the fitted page is reachable. Neighbor checks still use the actual
 // physical seam, even if the image has black margins or a drag is inset.
-inline std::vector<Segment> openSegments(const std::vector<Rect>& panels,Rect panel,Rect area,Edge e){
+inline std::vector<Segment> openSegments(const std::vector<Rect>& panels,Rect panel,Rect area,Edge e,const Alignments& links={}){
     const bool v=vertical(e);
     int first=v?area.top:area.left,limit=v?area.bottom:area.right;
     std::vector<Segment> open;
     for(int n=first;n<limit;++n){
         Point p=v?Point{e==Edge::left?panel.left:panel.right-1,n}
                  :Point{n,e==Edge::top?panel.top:panel.bottom-1};
-        if(neighbor(panels,p,e)<0){
+        if(crossing(panels,links,p,e).index<0){
             if(open.empty() || open.back().end!=n) open.push_back({e,n,n+1});
             else ++open.back().end;
         }
@@ -156,7 +243,7 @@ struct HomeRoute {
     std::vector<Segment> hints;
     std::optional<Segment> alternate;
 };
-inline HomeRoute homeRoute(const std::vector<Rect>& panels,Rect panel,Rect area,Point cell){
+inline HomeRoute homeRoute(const std::vector<Rect>& panels,Rect panel,Rect area,Point cell,const Alignments& links={}){
     HomeRoute route;
     if(cell==Point{}) return route;
     constexpr Edge edges[]={Edge::top,Edge::bottom,Edge::left,Edge::right};
@@ -164,7 +251,7 @@ inline HomeRoute homeRoute(const std::vector<Rect>& panels,Rect panel,Rect area,
     // Add a larger target when no comfortably reachable strip exists.
     constexpr int minimum=80;
     for(auto e:edges) if(adjacent(cell,e)==Point{}){
-        for(auto s:openSegments(panels,panel,area,e)){
+        for(auto s:openSegments(panels,panel,area,e,links)){
             if(s.size()==(vertical(e)?area.height():area.width())) return route;
             if(s.size()>=minimum) route.hints.push_back(s);
         }
@@ -173,7 +260,7 @@ inline HomeRoute homeRoute(const std::vector<Rect>& panels,Rect panel,Rect area,
     // Prefer continuing in the original direction. If both sides are
     // shared, pick the longest free run, with top first for equal lengths.
     Segment best{Edge::top,0,0},forward=best;
-    for(auto e:edges) for(auto s:openSegments(panels,panel,area,e)){
+    for(auto e:edges) for(auto s:openSegments(panels,panel,area,e,links)){
         if(s.size()>best.size()) best=s;
         if(step(e)==cell && s.size()>forward.size()) forward=s;
     }

@@ -51,6 +51,19 @@ Follow the **Home** arrow and push through the highlighted strip. The guide disa
 
 During a title-bar drag, EdgeMonitor leaves room for the window where it could otherwise spill onto another physical monitor. You can pull back as soon as the window reaches the return edge. Let go to use the full page again. Oversized windows and apps with custom drag controls may still overlap another screen.
 
+### 5. Optional · Line up the pointer across screens
+
+If the pointer seems to jump across a border, the screens may be drawing the same number of pixels at different physical sizes. Calibration changes where EdgeMonitor lands the pointer and where it marks **Home**. Windows display settings stay the same.
+
+1. Open **Align pointer between monitors** in the tray. Pick two displays by their Windows numbers. The arrow indicates a side-by-side or stacked pair. EdgeMonitor brings the desktops home and shows guides on the two screens.
+2. Drag the mint **1** marks until they form one straight line across the gap. Repeat with the purple **2** marks. Keep the pairs well apart for accuracy. You can also press **Tab** to select a mark and use the arrow keys to move it one pixel.
+3. Move the mouse along the edge. A white line previews the crossing. Choose **Save alignment** on either screen, or press **Esc** to discard edits.
+4. Test near both ends. To remove a correction, pick the checked pair again and choose **Use Windows layout**. Pausing EdgeMonitor temporarily restores normal Windows travel.
+
+Each pair is saved for its relative position, orientation and resolution. If one side meets two neighbors, calibrate each pair separately. The Windows junction separates their ranges. A pair needs a shared edge and space for marks at least 48 pixels apart on each side. Screens separated by a gap or touching only at a corner have no crossing to adjust.
+
+Calibration applies to relative mouse movement while EdgeMonitor controls the pointer. It cannot change how Windows draws a cursor spanning two screens, align window contents across the seam, or override an app that takes control of the pointer.
+
 ## Tray menu guide
 
 Click the EdgeMonitor icon beside the clock or press **Ctrl+Alt+M**. To visit a page, use **Open on**. To change where a gesture leads, use **Assign**.
@@ -62,6 +75,7 @@ Click the EdgeMonitor icon beside the clock or press **Ctrl+Alt+M**. To visit a 
 | **Open on Display …** | Switch only the named monitor. Pick **Home · Physical desktop** or a direction such as **1 above · Display 5**. The checkmark shows the current view. |
 | **Assign a virtual page to an edge** | Choose the virtual display, its physical monitor, and a direction. **Unassign this page** frees just that virtual display. |
 | **Adjust how far to push** | Choose how much farther the mouse must move once it reaches an edge. **Light** is the shortest push, **Medium** is the default, and **Firm** is the longest. |
+| **Align pointer between monitors** | Match two numbered guides across a shared edge. A checkmark identifies a saved correction. Choose **Use Windows layout** inside the editor to reset that pair. |
 | **Watch the window-drag demo** | Watch a disposable window travel out and back. **Stop the demo and go home** ends the tour. **Cancel the waiting demo** cancels a tour waiting for display setup. |
 | **Test frame rate and colors (5 seconds)** | With the pointer on a virtual page, press **Ctrl+Alt+M** to test that page. On Home, the disabled row tells you to open a virtual page first. |
 | **Display status and timing…** | See the physical and virtual display counts, monitor modes, active pages, and the latest test result. |

@@ -32,6 +32,7 @@ Click the tray icon beside the clock or press Ctrl+Alt+M. If that shortcut is in
 - Open on Display … switches only that monitor. Choose Home or a saved direction. The checkmark shows its current view.
 - Assign a virtual page to an edge saves a gesture. Choose an unassigned virtual display, your physical monitor, then Above for its top edge. Unassign this page frees one display. A fully shared edge can be reached through the Open on menu.
 - Adjust how far to push sets the movement needed beyond an edge. Light is shortest, Medium is standard, and Firm is longest.
+- Align pointer between monitors lets you correct a jump when the pointer crosses two screens. Choose the pair, drag the two 1 marks into line across the gap, then repeat with 2. The white line previews the crossing. Save alignment applies it to that layout. Esc cancels. Open the pair again and choose Use Windows layout to reset it.
 - Watch the window-drag demo runs the tour. Stop the demo and go home ends it, and Cancel the waiting demo cancels a tour waiting for display setup.
 - Test frame rate and colors (5 seconds) measures the virtual page under the pointer.
 - Display status and timing shows display modes, active pages, and your latest test result.

@@ -9,6 +9,7 @@
 #include <shlobj.h>
 #include <roapi.h>
 #include <wtsapi32.h>
+#include "alignment_editor.hpp"
 #include <filesystem>
 #include <sstream>
 #include <iomanip>
@@ -77,6 +78,8 @@ struct Page {std::wstring host, source; Point cell;};
 std::vector<Host> hosts;
 std::vector<Display> virtuals;
 std::vector<Rect> geometry;
+desk::Alignments alignments,alignmentChoices;
+constexpr int firstAlignment=60;
 std::vector<Page> pages;
 std::vector<std::pair<int,Point>> choices;
 constexpr UINT firstPositionCommand=10000;
@@ -120,6 +123,40 @@ std::wstring readSetting(const wchar_t* section,const std::wstring& key){
 void writeSetting(const wchar_t* section,const std::wstring& key,const std::wstring& value){
     if(!WritePrivateProfileStringW(section,key.c_str(),value.c_str(),ini.c_str()))
         problem=L"Windows could not save preferences. "+winError(GetLastError());
+}
+std::wstring alignmentKey(const desk::Alignment& pair){
+    std::wostringstream key;
+    for(int i:{pair.a,pair.b}){
+        auto& d=hosts[i].d;
+        key<<hashKey(d.key)<<L"/"<<d.rect.width()<<L"/"<<d.rect.height()<<L"/"<<d.rotation<<L"/";
+    }
+    auto a=geometry[pair.a],b=geometry[pair.b];
+    key<<b.left-a.left<<L"/"<<b.top-a.top;
+    for(int side:{0,1}){
+        int start=desk::startOf(pair.edge,side?b:a);
+        key<<L"/"<<pair.lo[side]-start<<L"/"<<pair.hi[side]-start;
+    }
+    return hashKey(key.str());
+}
+void readAlignments(){
+    alignments.clear();
+    for(auto pair:desk::availablePairs(geometry)){
+        std::wistringstream data(readSetting(L"Alignment",alignmentKey(pair)));
+        bool ok=true;
+        for(int side:{0,1}){
+            auto r=geometry[side?pair.b:pair.a];
+            int a,b;
+            if(!(data>>a>>b) || a<0 || b<=a || b>=desk::endOf(pair.edge,r)-desk::startOf(pair.edge,r)){
+                ok=false;break;
+            }
+            pair.first[side]=a+desk::startOf(pair.edge,r);
+            pair.second[side]=b+desk::startOf(pair.edge,r);
+        }
+        if(ok && pair.valid(geometry)) alignments.push_back(pair);
+    }
+}
+bool aligned(int i){
+    return std::any_of(alignments.begin(),alignments.end(),[i](auto& pair){return i==pair.a || i==pair.b;});
 }
 void notify(const std::wstring& text){
     if(text==lastNotice && GetTickCount64()-noticeTime<4000) return;
@@ -236,7 +273,7 @@ void refreshHome(Host& h,bool entering=false){
     auto r=navigationBounds(h);
     auto first=onPanel(h,{r.left,r.top}),last=onPanel(h,{r.right-1,r.bottom-1});
     Rect area{first.x,first.y,last.x+1,last.y+1};
-    auto route=desk::homeRoute(geometry,h.d.rect,area,view.cell);
+    auto route=desk::homeRoute(geometry,h.d.rect,area,view.cell,alignments);
     bool changed=route.hints!=view.home.hints;
     view.home=std::move(route);
     if(!entering && !changed) return;
@@ -255,7 +292,10 @@ bool applyFence(){
     if(restrictedFocus || !enabled() || pointerHost<0 || externalClip()) return false;
     auto region=desk::bounds(geometry);
     nativeTravel=!hosts[pointerHost].shown;
-    if(nativeTravel) for(const auto& v:virtuals) region=desk::excludeOutput(region,hosts[pointerHost].d.rect,v.rect);
+    // On an aligned panel, handle contact before Windows crosses at the
+    // uncorrected coordinate. Pause and external confinement still win.
+    if(nativeTravel && aligned(pointerHost)) region=hosts[pointerHost].d.rect;
+    else if(nativeTravel) for(const auto& v:virtuals) region=desk::excludeOutput(region,hosts[pointerHost].d.rect,v.rect);
     RECT want=native(nativeTravel?region:navigationBounds(hosts[pointerHost]));
     if(!ClipCursor(&want)) return false;
     ownsClip=true;owned=want;
@@ -311,7 +351,7 @@ void scan(){
     std::vector<Display> ps,vs;
     for(auto& d:ds)(d.virt?vs:ps).push_back(d);
     auto same=[](const Display& a,const Display& b){
-        return a.key==b.key && a.monitor==b.monitor && a.device==b.device &&
+        return a.key==b.key && a.monitor==b.monitor && a.device==b.device && a.rotation==b.rotation &&
             a.rect.left==b.rect.left && a.rect.top==b.rect.top && a.rect.right==b.rect.right && a.rect.bottom==b.rect.bottom &&
             std::abs(a.hz-b.hz)<0.005;
     };
@@ -350,6 +390,7 @@ void scan(){
     }
     hosts=std::move(rebuilt);virtuals=std::move(vs);
     geometry.clear();for(auto& h:hosts) geometry.push_back(h.d.rect);
+    readAlignments();
     for(auto& h:hosts) refreshHome(h);
     readPages();
     pointerHost=-1;
@@ -419,7 +460,7 @@ Point panelEdge(const Host& h,Point p,Edge edge){
 }
 bool stillAtEdge(const Host& h,Point p,Edge edge){
     const auto r=navigationBounds(h);
-    if(!r.contains(p) || desk::neighbor(geometry,panelEdge(h,p,edge),edge)>=0) return false;
+    if(!r.contains(p) || desk::crossing(geometry,alignments,panelEdge(h,p,edge),edge).index>=0) return false;
     // Allow slight hand jitter while capture starts, but honor a reversal
     // or a move onto an adjacent physical monitor before the first frame.
     constexpr int slop=4;
@@ -518,9 +559,8 @@ void returnThroughEdge(int index,Point p,Edge edge){
 bool crossPanel(int index,Point p,Edge edge){
     auto& h=hosts[index];
     Point physical=panelEdge(h,p,edge);
-    int next=desk::neighbor(geometry,physical,edge);
+    auto [next,crossed]=desk::crossing(geometry,alignments,physical,edge);
     if(next<0) return false;
-    Point crossed=desk::adjacent(physical,edge);
     if(nativeTravel && PtInRect(&owned,{crossed.x,crossed.y})) pressure.reset();
     else place(next,onPage(hosts[next],crossed));
     return true;
@@ -777,7 +817,7 @@ bool exposedSide(Rect r,Edge edge){
     bool vertical=edge==Edge::left || edge==Edge::right;
     Point p{edge==Edge::right?r.right-1:r.left,edge==Edge::bottom?r.bottom-1:r.top};
     for(int i=0;i<(vertical?r.height():r.width());++i){
-        if(desk::neighbor(geometry,p,edge)<0) return true;
+        if(desk::crossing(geometry,alignments,p,edge).index<0) return true;
         if(vertical) ++p.y;else ++p.x;
     }
     return false;
@@ -928,6 +968,51 @@ void pollDisplaySetup(){
         startTour();
     }
 }
+HMENU alignmentMenu(){
+    auto menu=CreatePopupMenu();
+    alignmentChoices=desk::availablePairs(geometry);
+    for(size_t n=0;n<alignmentChoices.size();++n){
+        auto& pair=alignmentChoices[n];
+        UINT flags=MF_STRING;
+        for(auto& saved:alignments) if(saved.a==pair.a && saved.b==pair.b){
+            pair=saved;flags|=MF_CHECKED;
+        }
+        auto label=displayLabel(hosts[pair.a].d)+(desk::vertical(pair.edge)?L"  ↔  ":L"  ↕  ")+
+            displayLabel(hosts[pair.b].d)+L"…";
+        AppendMenuW(menu,flags,firstAlignment+n,label.c_str());
+    }
+    if(alignmentChoices.empty()) AppendMenuW(menu,MF_GRAYED,0,L"No eligible shared edge");
+    return menu;
+}
+void editAlignment(desk::Alignment pair){
+    homes();
+    menuUp=true;guardOutputs();releaseClip();
+    auto key=alignmentKey(pair);
+    bool vertical=desk::vertical(pair.edge);
+    AlignmentEditor editor(geometry,pair,
+        displayLabel(hosts[pair.a].d)+(vertical?L"   /   Right edge":L"   /   Bottom edge"),
+        displayLabel(hosts[pair.b].d)+(vertical?L"   /   Left edge":L"   /   Top edge"));
+    auto result=editor.run(controller);
+    menuUp=false;
+    if(!IsWindow(controller)) return;
+    if(result){
+        auto& saved=*result;
+        std::wostringstream values;
+        for(int i:{0,1}){
+            int origin=desk::startOf(saved.edge,geometry[i?saved.b:saved.a]);
+            values<<saved.first[i]-origin<<L" "<<saved.second[i]-origin<<L" ";
+        }
+        bool reset=!saved.valid(geometry);
+        if(WritePrivateProfileStringW(L"Alignment",key.c_str(),reset?nullptr:values.str().c_str(),ini.c_str())){
+            readAlignments();
+            notify(reset?L"Windows pointer alignment restored.":L"Pointer alignment saved for this layout.");
+        }else notify(L"Could not save alignment. "+winError(GetLastError()));
+    }
+    scan();
+    pointerHost=locate(cursor());
+    if(pointerHost<0 && enabled()) homes();
+    pressure.reset();fence();
+}
 void menu(){
     if(menuUp) return;
     Point opened=cursor();int origin=locate(opened);
@@ -963,6 +1048,9 @@ void menu(){
     for(auto [id,value,label]:{std::tuple{light,24,L"Light · Short push"},std::tuple{medium,48,L"Medium · Standard push"},std::tuple{firm,96,L"Firm · Longer push"}})
         AppendMenuW(resistance,MF_STRING|(threshold==value?MF_CHECKED:0),id,label);
     AppendMenuW(m,MF_POPUP|(tour?MF_GRAYED:0),reinterpret_cast<UINT_PTR>(resistance),L"Adjust how far to push");
+    if(hosts.size()>1 && hosts.size()<=3)
+        AppendMenuW(m,MF_POPUP|(tour || probe || paused || restrictedFocus?MF_GRAYED:0),
+                    reinterpret_cast<UINT_PTR>(alignmentMenu()),L"Align pointer between monitors");
     AppendMenuW(m,MF_SEPARATOR,0,nullptr);
     add(demoCommand,tour?L"Stop the demo and go home":demoSetupDeadline?L"Cancel the waiting demo":L"Watch the window-drag demo");
     bool viewingPage=origin>=0 && hosts[origin].shown;
@@ -986,7 +1074,9 @@ void menu(){
         auto p=onPage(hosts[origin],opened);
         SetCursorPos(p.x,p.y);
     }
-    if(cmd>=int(firstPositionCommand) && size_t(cmd-firstPositionCommand)<positionChoices.size()){
+    if(cmd>=firstAlignment && size_t(cmd-firstAlignment)<alignmentChoices.size()){
+        editAlignment(alignmentChoices[cmd-firstAlignment]);return;
+    }else if(cmd>=int(firstPositionCommand) && size_t(cmd-firstPositionCommand)<positionChoices.size()){
         setPosition(positionChoices[cmd-firstPositionCommand]);
     }else if(cmd>=selectPage && size_t(cmd-selectPage)<choices.size()){
         auto [i,cell]=choices[cmd-selectPage];auto r=hosts[i].d.rect;
