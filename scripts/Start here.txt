@@ -1,6 +1,10 @@
-EdgeMonitor for Windows
+EdgeMonitor 0.1.8 for Windows
 
 EdgeMonitor lets one physical panel show a neighboring Windows display when you keep moving the mouse past an exposed edge. Windows apps can open on each virtual display, and screen-sharing software can select it individually. This build supports one to three physical monitors. A fresh setup adds three virtual displays, shared across those panels.
+
+Updating from an earlier version
+
+Choose Exit EdgeMonitor from the tray. Extract the new ZIP to a fresh folder and run EdgeMonitor.exe there. EdgeMonitor reuses your existing virtual displays and saved page assignments. If you created a startup shortcut, point it at the new executable.
 
 First run
 
@@ -11,7 +15,7 @@ First run
 
 Opening a page uses its existing Windows resolution, refresh rate and position. EdgeMonitor fits the picture to the physical panel and centers it with black margins when the aspect ratios differ. Your page assignments control which physical edge opens each page. If you pull back into the desktop or move onto another monitor before the page appears, EdgeMonitor cancels the switch.
 
-For two 1920 × 1080 landscape panels and a centered 1080 × 1920 portrait panel on the right, the portrait panel extends 420 pixels above and below the center panel. The shared middle section leads to the real panel. The exposed sections can lead to virtual pages. The angle of a panel on the desk requires no software adjustment.
+The Home guides follow your Windows layout and any saved pointer alignment. With a portrait monitor centered beside a shorter screen, you may see two exposed strips. If the tops or bottoms line up, you may see just one.
 
 If you put a page to the right of the portrait monitor, push left above or below the center monitor to bring the portrait monitor home. Follow the Home arrow when you see it. The highlighted strip still works after the arrow disappears.
 
@@ -21,7 +25,7 @@ When you drag a window by its title bar, EdgeMonitor leaves room for it to clear
 
 Product demo
 
-Double-click Run demo.cmd or choose Watch the window-drag demo from the controls. Watch the window go through the top edge and come straight back through the bottom edge, with the title bar held the whole way. The demo then leaves a note on its page, revisits it and runs the five-second video test. Stop demo or Ctrl+Alt+Home ends the tour.
+Double-click Run demo.cmd or choose Watch the window-drag demo from the controls. Watch the window go through the top edge and come straight back through the bottom edge, with the title bar held the whole way. The demo then leaves a note on its page, revisits it and runs the five-second video test. Stop the demo and go home or Ctrl+Alt+Home ends the tour.
 
 Controls
 
@@ -32,7 +36,7 @@ Click the tray icon beside the clock or press Ctrl+Alt+M. If that shortcut is in
 - Open on Display … switches only that monitor. Choose Home or a saved direction. The checkmark shows its current view.
 - Assign a virtual page to an edge saves a gesture. Choose an unassigned virtual display, your physical monitor, then Above for its top edge. Unassign this page frees one display. A fully shared edge can be reached through the Open on menu.
 - Adjust how far to push sets the movement needed beyond an edge. Light is shortest, Medium is standard, and Firm is longest.
-- Align pointer between monitors lets you correct a jump when the pointer crosses two screens. Choose the pair, drag the two 1 marks into line across the gap, then repeat with 2. The white line previews the crossing. Save alignment applies it to that layout. Esc cancels. Open the pair again and choose Use Windows layout to reset it.
+- Align pointer between monitors corrects a jump at a shared edge. Choosing a pair brings all screens home. Drag the two 1 marks into line across the gap, then repeat with 2. The white line previews the crossing. Save alignment applies it to that layout. Esc cancels. Choose Use Windows layout to reset the pair. If two screens share one long edge, align each pair separately.
 - Watch the window-drag demo runs the tour. Stop the demo and go home ends it, and Cancel the waiting demo cancels a tour waiting for display setup.
 - Test frame rate and colors (5 seconds) measures the virtual page under the pointer.
 - Display status and timing shows display modes, active pages, and your latest test result.

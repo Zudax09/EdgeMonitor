@@ -19,11 +19,13 @@ The Windows controller fixture uses simulated display and capture backends and r
 x86_64-w64-mingw32-clang++ -std=c++20 -static -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 tests/navigation.cpp -o build/navigation-test.exe -lshell32 -luser32 -lgdi32 -lole32 -luuid -lwtsapi32 -lruntimeobject -lkernel32
 ```
 
-Run navigation-test.exe in a disposable desktop session. The fixture moves the pointer and exercises cursor confinement. tests/smoke.cpp runs against an already opened first-run app on a desktop without the virtual driver. It dismisses setup and checks the controls menu and clean exit.
+Run `navigation-test.exe` on a disposable Windows desktop. The fixture simulates pointer movement and confinement. It exercises calibrated crossings, focus changes, shared edges, rapid reversals and monitor reconnection. The separate `tests/smoke.cpp` test uses real input on a desktop without the virtual driver. It dismisses first-run setup and checks the controls menu and clean exit.
 
 ## Package and publish
 
-Run `python3 scripts/package.py` from the repository root after building. The packager verifies the upstream driver files, adds the source and demo launcher, and writes the Windows ZIP and its SHA-256 to `docs/downloads/`. Run the ZIP's demo on Windows before tagging a release.
+Run `python3 scripts/package.py` from the repository root after building. The packager verifies the upstream driver files and bundles the executable, source, demo launcher, setup guide and runtime notices. It writes the Windows ZIP and SHA-256 file to `docs/downloads/`. The extracted ZIP contains the app build scripts. Packaging and site publishing use the full repository.
+
+Before tagging, compare the packaged files with a clean build and run the extracted demo on Windows. Verify the color result, return to Home and saved page assignments. Attach the same ZIP and checksum to the GitHub release and check both public downloads against the local checksum.
 
 The static product site lives in `docs/`. Preview it with `python3 -m http.server --directory docs`. On GitHub, select **GitHub Actions** under **Settings → Pages**. The Pages workflow publishes from the default branch. The separate build workflow produces a portable ZIP and runs the geometry and Windows controller fixtures.
 

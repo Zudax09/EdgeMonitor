@@ -43,12 +43,16 @@ def collect(executable):
     for directory in ("src", "tests", "design"):
         for path in sorted((ROOT / directory).rglob("*")):
             if path.is_file():
-                files[f"Source/{path.relative_to(ROOT).as_posix()}"] = path.read_bytes()
+                data = path.read_bytes()
+                # Match Git's LF checkout even after editing on Windows.
+                if path.suffix in {".cpp", ".hpp", ".manifest", ".rc", ".md"}:
+                    data = data.replace(b"\r\n", b"\n")
+                files[f"Source/{path.relative_to(ROOT).as_posix()}"] = data
     for name in ("src/app.cpp", "tests/layout.cpp"):
         if f"Source/{name}" not in files:
             raise FileNotFoundError(ROOT / name)
     for name in ("BUILD.md", "build.sh"):
-        files[f"Source/{name}"] = (ROOT / name).read_bytes()
+        files[f"Source/{name}"] = (ROOT / name).read_bytes().replace(b"\r\n", b"\n")
     for name in ("Start here.txt", "Run demo.cmd"):
         content = (ROOT / "scripts" / name).read_text(encoding="utf-8")
         files[name] = content.replace("\n", "\r\n").encode("utf-8")

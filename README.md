@@ -2,11 +2,15 @@
 
 Grab a window by its title bar and drag it through the top edge of your center monitor. Keep holding, pull it back through the bottom edge, and release it on your home desktop. Your left and right monitors keep their own desktops.
 
-**[Download for Windows 11 x64](docs/downloads/EdgeMonitor-Windows-x64.zip?raw=1)** · [Explore the interactive desk](https://zudax09.github.io/EdgeMonitor/) · [Build from source](BUILD.md)
+**[Download for Windows 11 x64](docs/downloads/EdgeMonitor-Windows-x64.zip?raw=1)** · [Explore the interactive desk](https://zudax09.github.io/EdgeMonitor/) · [What's new in 0.1.8](RELEASE.md) · [Build from source](BUILD.md)
 
 [![Three-monitor desk. The pointer drags a field note up to the purple virtual page and straight back down onto the center monitor, holding the title bar both ways.](media/three-monitor-desk.gif)](https://zudax09.github.io/EdgeMonitor/)
 
 Watch the center monitor and the purple **Notes** page. On the first trip the pointer carries the note both ways. On the second it lets go on Notes, comes home empty-handed, then goes back for the note. Solid frames are physical monitors. Dashed frames are virtual pages. [Pause or step through the desk](https://zudax09.github.io/EdgeMonitor/) · [Watch the three-monitor video](https://zudax09.github.io/EdgeMonitor/assets/three-monitor-desk.mp4)
+
+## Updating EdgeMonitor
+
+Choose **Exit EdgeMonitor** in the tray, extract the whole ZIP into a fresh folder, and run **EdgeMonitor.exe** there. The new copy reuses your existing virtual displays and saved assignments. If you made a startup shortcut, update it to point to the new executable.
 
 ## Set up your desk
 
@@ -25,6 +29,8 @@ To open a page by pushing past the **top of your center monitor**, first enable 
 In this example, **2** is the center monitor. The display numbers on your PC may differ.
 
 ### 2. Assign a virtual page above the center monitor
+
+Your first push through a free edge can assign an available display automatically. To choose exactly which virtual display opens, use the tray menu.
 
 1. Click the **EdgeMonitor icon** in the Windows notification area near the clock. If it is hidden, open the tray overflow. You can also press **Ctrl+Alt+M**. If another app owns that shortcut, try **Ctrl+Alt+Shift+M**.
 2. Choose **Assign a virtual page to an edge**. Pick a **virtual display** marked **Unassigned**. A page already in use lists its physical monitor and direction.
@@ -45,15 +51,15 @@ If you change your mind while the page is opening, move back into the desktop or
 
 Follow the **Home** arrow and push through the highlighted strip. The guide disappears after about two seconds. The gesture keeps working, including while you hold a window by its title bar. Only that monitor comes home.
 
-- **Portrait screen on the right.** If the page is to its right, push left above or below the center screen. Moving left through the shared middle still takes you to the center screen.
+- **Portrait screen on the right.** If the page is to its right, push left through a highlighted section. A taller screen centered beside a shorter one usually has two exposed sections. Line up their tops or bottoms and you may see only one.
 - **Three equal screens in a row.** Push right to open a page beyond the right screen. To come home, push right again through the middle half of that same outside edge. On the left screen, push left twice. The ends of the edge remain available for more pages.
 - **Both sides shared.** If you opened a side page on the middle screen from the tray, look for the Home strip on the top or bottom. EdgeMonitor picks an exposed section you can reach. You can also choose **Open on** for that monitor, then **Home**.
 
 During a title-bar drag, EdgeMonitor leaves room for the window where it could otherwise spill onto another physical monitor. You can pull back as soon as the window reaches the return edge. Let go to use the full page again. Oversized windows and apps with custom drag controls may still overlap another screen.
 
-### 5. Optional · Line up the pointer across screens
+## Pointer alignment
 
-If the pointer seems to jump across a border, the screens may be drawing the same number of pixels at different physical sizes. Calibration changes where EdgeMonitor lands the pointer and where it marks **Home**. Windows display settings stay the same.
+This step is optional. If the pointer seems to jump across a border, the screens may be drawing the same number of pixels at different physical sizes. Calibration changes where EdgeMonitor lands the pointer and where it marks **Home**. Windows display settings stay the same.
 
 1. Open **Align pointer between monitors** in the tray. Pick two displays by their Windows numbers. The arrow indicates a side-by-side or stacked pair. EdgeMonitor brings the desktops home and shows guides on the two screens.
 2. Drag the mint **1** marks until they form one straight line across the gap. Repeat with the purple **2** marks. Keep the pairs well apart for accuracy. You can also press **Tab** to select a mark and use the arrow keys to move it one pixel.
@@ -99,7 +105,7 @@ Click the EdgeMonitor icon beside the clock or press **Ctrl+Alt+M**. To visit a 
 
 Windows supplies each virtual page as an extended display. EdgeMonitor uses Windows Graphics Capture and Direct3D 11 to present that display on a physical panel. Apps keep their own windows and receive mouse and keyboard input on the page.
 
-The built-in test draws animated color bars on the virtual display. It reports the panel refresh rate, source frames drawn per second, and capture frames submitted per second. In SDR it also checks three reference colors in the GPU output buffer. The reported times cover software capture and submission. Measuring light at the panel requires external equipment. [Results from the launch build](RELEASE.md#tested-on-windows)
+The built-in test draws animated color bars on the virtual display. It reports the panel refresh rate, source frames drawn per second, and capture frames submitted per second. In SDR it also checks three reference colors in the GPU output buffer. The reported times cover software capture and submission. Measuring light at the panel requires external equipment. [Windows test results](RELEASE.md#tested-on-windows)
 
 <details>
 <summary><strong>Display setup and troubleshooting</strong></summary>
@@ -117,7 +123,7 @@ EdgeMonitor reads the live Windows arrangement, including portrait orientation a
 <details>
 <summary><strong>Files, driver and removal</strong></summary>
 
-Preferences and page assignments live in <code>%LOCALAPPDATA%\EdgeMonitor\settings.ini</code>. The virtual driver reads its configured VDDPATH or <code>C:\VirtualDisplayDriver\vdd_settings.xml</code>.
+Preferences, pointer alignments and page assignments live in <code>%LOCALAPPDATA%\EdgeMonitor\settings.ini</code>. The virtual driver reads its configured VDDPATH or <code>C:\VirtualDisplayDriver\vdd_settings.xml</code>.
 
 Choose **Exit EdgeMonitor** before removing its extracted folder. The virtual adapter remains available to other software. To remove it too, uninstall **Virtual Display Driver** from **Device Manager → Display adapters**. That removes its virtual outputs for every app that uses them.
 
