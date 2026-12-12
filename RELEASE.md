@@ -1,4 +1,10 @@
-# EdgeMonitor 0.1.4
+# EdgeMonitor 0.1.5
+
+## Fast edge gestures
+
+If you pull back before a page appears, EdgeMonitor cancels the switch. When you keep pushing, the pointer lands just inside the page at the position you reached along the edge. You can immediately drag back home.
+
+When a virtual display borders a physical screen in Windows, a fast movement can overshoot the last visible pixel. EdgeMonitor now lets Windows land the pointer on that pixel when the active pointer boundary protects the hidden display. It keeps the boundary in place while switching and checks where the pointer landed before showing the new page. Your Windows layout and saved page assignments stay in place.
 
 ## Dragging Task Manager between displays
 
@@ -20,9 +26,13 @@ The three-monitor animation opens with that round trip. It then shows how to lea
 
 ## Tested on Windows
 
+On the three-monitor desk, reversing direction by 64 pixels during capture startup used to open a late page on each monitor. Version 0.1.5 canceled all three switches and completed 24 rapid round trips across the three panels with regular permissions. A disposable window traveled up and back on both landscape panels with its title bar held, and the pointer crossed the shared portrait border in both directions. The controller tests exercise 200 round trips across four simulated Windows layouts, including full and partial shared edges.
+
+The 0.1.5 ZIP’s five-second test measured 127.2 source and 81.2 submitted frames/s on the 165.0 Hz center panel. All three SDR samples matched. With EdgeMonitor running as administrator and a regular application focused, four more center-panel round trips completed near the original flicker location.
+
 On the three-monitor desk, Windows placed virtual Display 5 directly above the left physical monitor. With Task Manager focused, the pointer crossed onto Display 5 while the regular app received no relative mouse movement. In 0.1.4, a continuous title-bar drag brought Task Manager down to the left desktop and back onto Display 5 before the mouse button was released. Only the left monitor switched. After focus returned to a regular window, all three monitors responded to their assigned top edges without a display refresh.
 
-After restarting as administrator, the center monitor opened its assigned page while Task Manager retained focus. The page briefly closed and reopened during that test. The cause of that transition is still unconfirmed. The packaged demo measured 142.0 source and 88.2 submitted frames/s at 165.0 Hz. All three SDR color samples matched.
+During the 0.1.4 administrator test, the center page briefly closed and reopened while Task Manager retained focus. The 0.1.4 packaged demo measured 142.0 source and 88.2 submitted frames/s at 165.0 Hz. All three SDR color samples matched.
 
 On the installed 0.1.3 build, the two identical landscape panels appeared as **Left** and **Center**, with the portrait panel marked **Right**. We paused and resumed switching, opened the center monitor’s saved page from its submenu, and ran **Test frame rate and colors (5 seconds)** there. The 165.0 Hz panel measured 133.5 source and 78.5 submitted frames/s. All three SDR reference colors matched. The Home command returned all three physical monitors to their desktops, and all three virtual displays remained extended.
 

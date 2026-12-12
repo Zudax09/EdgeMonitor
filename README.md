@@ -18,7 +18,7 @@ To open a page by pushing past the **top of your center monitor**, first enable 
 2. Open **Windows Settings → System → Display** and click **Identify**. A number appears on each physical screen. Note which one is your center monitor. Keep a physical monitor as your main display, and keep the physical screens arranged as they sit on your desk.
 3. Select each virtual display in the diagram. Choose **Extend desktop to this display** if it is disconnected, then apply the change.
 
-> **Known display-layout issue.** When a virtual display shares a long edge with a physical monitor in Windows, ordinary mouse movement can accidentally take the pointer onto the virtual display. Until this is fixed, drag **only the virtual displays** into a diagonal staircase off an outside corner of your physical group, as shown below. Keep as little shared edge as Windows allows, then click **Apply**. This reduces the chance of an accidental crossing.
+> **Where to put virtual displays.** You can keep your current layout. EdgeMonitor uses the gesture assignments below and protects shared edges while it controls the pointer. Windows can still carry the pointer onto an adjacent virtual display when EdgeMonitor is closed or an administrator window takes control. To reduce accidental crossings in those situations, move **only the virtual displays** into a diagonal staircase off an outside corner, as shown below. Keep as little shared edge as Windows allows, then click **Apply**.
 
 ![Example display layout. Physical monitors 1 and 2 are landscape, with portrait monitor 3 on their right. Virtual displays 5, 4 and 6 step diagonally up and right from the corner of monitor 3.](media/display-layout.svg)
 
@@ -38,6 +38,8 @@ In this example, **2** is the center monitor. The display numbers on your PC may
 Grab a disposable window by its title bar on the center desktop. Aim for an exposed part of the top edge and **keep moving upward after the pointer reaches the edge**. When the page above opens, keep the button down and move the window into view. Now drag down through that page’s bottom edge. Release the button once the window is back on your center desktop.
 
 To leave a window on the virtual page, release the title bar there first. Bring just the pointer back down through the edge. Next time you push up, the window is still there. Moving across a shared physical border still takes the pointer to the neighboring monitor.
+
+If you change your mind while the page is opening, move back into the desktop or cross onto another monitor. EdgeMonitor cancels the pending switch. Once the page is visible, moving through the opposite edge brings you home immediately.
 
 ## Tray menu guide
 

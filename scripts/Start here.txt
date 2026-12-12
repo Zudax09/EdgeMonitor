@@ -9,7 +9,7 @@ First run
 3. Open Settings → System → Display. Your physical panels should be arranged as they sit on the desk. Each virtual display needs Extend desktop to this display. Keep a physical panel as your main display. If Windows leaves a virtual display detached, open the EdgeMonitor menu and select Display setup and repair → Extend disconnected virtual displays.
 4. Keep moving your mouse upward after it reaches an exposed top edge. The first push assigns an available virtual display. Push back down from that page to return. Assign the other two pages by pushing at other exposed edges. EdgeMonitor saves the assignments for your next session.
 
-Opening a page uses its existing Windows resolution, refresh rate and position. EdgeMonitor fits the picture to the physical panel and centers it with black margins when the aspect ratios differ. Your page assignments control which physical edge opens each page.
+Opening a page uses its existing Windows resolution, refresh rate and position. EdgeMonitor fits the picture to the physical panel and centers it with black margins when the aspect ratios differ. Your page assignments control which physical edge opens each page. If you pull back into the desktop or move onto another monitor before the page appears, EdgeMonitor cancels the switch.
 
 For two 1920 × 1080 landscape panels and a centered 1080 × 1920 portrait panel on the right, the portrait panel extends 420 pixels above and below the center panel. The shared middle section leads to the real panel. The exposed sections can lead to virtual pages. The angle of a panel on the desk requires no software adjustment.
 

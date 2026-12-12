@@ -5,10 +5,18 @@
 // operator's pointer or presenting a topmost window on their working desktop.
 static POINT simulatedPointer{600,500};
 static RECT desktop{-1920,-2407,3000,1433},clip=desktop;
+static unsigned releases=0;
+static bool failWarp=false;
 static BOOL testGetCursor(POINT* p){*p=simulatedPointer;return TRUE;}
-static BOOL testSetCursor(int x,int y){simulatedPointer={x,y};return TRUE;}
+static BOOL testSetCursor(int x,int y){
+    if(failWarp){failWarp=false;return FALSE;}
+    simulatedPointer={x,y};return TRUE;
+}
 static BOOL testGetClip(RECT* r){*r=clip;return TRUE;}
-static BOOL testClip(const RECT* r){clip=r?*r:desktop;return TRUE;}
+static BOOL testClip(const RECT* r){
+    if(!r) ++releases;
+    clip=r?*r:desktop;return TRUE;
+}
 static int testMetric(int n){
     switch(n){
         case SM_XVIRTUALSCREEN:return desktop.left;case SM_YVIRTUALSCREEN:return desktop.top;
@@ -95,6 +103,8 @@ int main(){
     assert(nativeTravel && clip.left==-1920 && clip.right==3000);
     assert(!exposedSide(hosts[1].d.rect,Edge::right));
     assert(exposedSide(hosts[2].d.rect,Edge::left));
+    assert(stillAtEdge(hosts[2],{1920,-15},Edge::left));
+    assert(!stillAtEdge(hosts[2],{1920,15},Edge::left));
     for(int x:{-5,5,1915,1925,1910,-10}){
         testSetCursor(x,540);motion({4,0});
         assert(simulatedPointer.x==x && nativeTravel);
@@ -210,6 +220,12 @@ int main(){
     fixture[4]=screen(L"v2",{-1920,-1080,0,0},true);
     scan();
     place(0,{-900,10});
+    assert(pointerGuard::excludes({-900,-3}));
+    assert(!pointerGuard::blocksMove({-900,-3}));
+    assert(!pointerGuard::blocksMove({-900,-150}));
+    clip=desktop;
+    assert(pointerGuard::blocksMove({-900,-3}));
+    fence();
     updateFocus(true);
     assert(!ownsClip && watchPageCursor() && EqualRect(&clip,&desktop));
     testSetCursor(-900,-150);samplePageCursor();
@@ -243,6 +259,49 @@ int main(){
     assert(hosts[0].shown && simulatedPointer.x==-900 && simulatedPointer.y==-120 && ownsClip);
     homes();
     std::cout<<"Elevated focus, direct drag, reversal, stale frame and normal gesture recovery passed.\n";
+    // The center panel's logical route stays the same across full, partial,
+    // portrait-adjacent and remote Windows display placements.
+    WritePrivateProfileStringW(L"Pages",nullptr,nullptr,ini.c_str());
+    fixture[5]=screen(L"v3",{-1920,-2160,0,-1080},true);
+    for(Rect sourceRect:std::vector<Rect>{{0,-1080,1920,0},{710,-1080,2630,0},
+                                         {1080,-1567,3000,-487},{3000,0,4920,1080}}){
+        fixture[3]=screen(L"v1",sourceRect,true);
+        int top=sourceRect.left==710?0:-487;
+        fixture[2]=screen(L"right",{1920,top,3000,top+1920},false);
+        desktop={-1920,-2160,std::max(3000,sourceRect.right),top+1920};
+        clip=desktop;
+        scan();readPages();assert(setPosition({L"centre",L"v1",{0,-1}}));
+        auto pushUp=[](){
+            place(1,{1010,0});
+            motion({0,-8});motion({0,-60});
+            assert(hosts[1].pending);
+            return hosts[1].pending->id;
+        };
+        auto id=pushUp();
+        testSetCursor(1010,64);frame(id);
+        assert(!hosts[1].shown && !hosts[1].pending && simulatedPointer.y==64);
+        id=pushUp();testSetCursor(1010,50);motion({0,50});
+        testSetCursor(1010,0);frame(id);
+        assert(!hosts[1].shown && !hosts[1].pending);
+        id=pushUp();testSetCursor(1921,20);frame(id);
+        assert(!hosts[1].shown && simulatedPointer.x==1921);
+        id=pushUp();failWarp=true;frame(id);
+        assert(!hosts[1].shown && nativeTravel && simulatedPointer.y==0);
+        for(int cycle=0;cycle<50;++cycle){
+            id=pushUp();
+            auto prior=releases;
+            testSetCursor(1074,0);frame(id);
+            assert(hosts[1].shown && pointerHost==1 && releases==prior);
+            assert(simulatedPointer.x==sourceRect.left+1074 && simulatedPointer.y<sourceRect.bottom-2);
+            motion({0,1});assert(hosts[1].shown);
+            testSetCursor(sourceRect.left+1074,sourceRect.bottom-1);
+            motion({0,25},lastTransfer-1);assert(hosts[1].shown);
+            motion({0,5});assert(!hosts[1].shown && releases==prior);
+            assert(simulatedPointer.x==1074 && simulatedPointer.y==1);
+            assert(!hosts[0].shown && !hosts[2].shown);
+        }
+    }
+    std::cout<<"Rapid transitions, blocked warps and stale inputs passed in four display layouts.\n";
     std::cout<<"Hidden outputs blocked before presentation, after return and while paused; fitted landscape page on portrait host passed.\n";
     homes();DeleteFileW(file);
     std::cout<<"Desk geometry, shared crossings, hidden output recovery, position menus, saved edits and keyboard release passed.\n";

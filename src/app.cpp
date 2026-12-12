@@ -42,6 +42,7 @@ RECT owned{};
 RECT fullDesktop{};
 int pointerHost=-1, threshold=48;
 UINT generation=0;
+ULONGLONG lastTransfer=0;
 std::unique_ptr<Probe> probe;
 UINT probeView=0, probeBase=0, generated=0;
 ULONGLONG probeStart=0;
@@ -53,6 +54,7 @@ struct View {
     Point cell{}, entry{};
     std::optional<Point> sampledCursor;
     bool followPointer=false;
+    std::optional<Edge> gesture;
     UINT id=0;
     HWND window=nullptr;
     ULONGLONG started=GetTickCount64();
@@ -183,22 +185,31 @@ void releaseClip(){
     if(ownsClip && GetClipCursor(&current) && EqualRect(&current,&owned)) ClipCursor(nullptr);
     ownsClip=false;
 }
-void applyFence(){
-    if(restrictedFocus || !enabled() || pointerHost<0 || externalClip()) return;
+bool applyFence(){
+    if(restrictedFocus || !enabled() || pointerHost<0 || externalClip()) return false;
     auto region=desk::bounds(geometry);
     nativeTravel=!hosts[pointerHost].shown;
     if(nativeTravel) for(const auto& v:virtuals) region=desk::excludeOutput(region,hosts[pointerHost].d.rect,v.rect);
     RECT want=native(nativeTravel?region:effective(hosts[pointerHost]).rect);
-    if(ClipCursor(&want)) {ownsClip=true;owned=want;}
+    if(!ClipCursor(&want)) return false;
+    ownsClip=true;owned=want;
+    return true;
 }
 void fence(){guardOutputs();applyFence();}
-void place(int index,Point p){
-    releaseClip();
+bool place(int index,Point p){
+    if(externalClip()) return false;
     pointerHost=index;
     guardOutputs();
     auto dest=effective(hosts[index]).rect.clamp(p);
-    if(hosts[index].shown) hosts[index].shown->sampledCursor=dest;
-    SetCursorPos(dest.x,dest.y);applyFence();pressure.reset();
+    // Replace the old fence directly. Releasing it first lets live input
+    // cross a Windows seam between the warp and the new fence.
+    pressure.reset();
+    if(enabled() && !applyFence()) return false;
+    if(!SetCursorPos(dest.x,dest.y)) return false;
+    lastTransfer=GetTickCount64();
+    auto landed=cursor();
+    if(hosts[index].shown) hosts[index].shown->sampledCursor=landed;
+    return effective(hosts[index]).rect.contains(landed);
 }
 int locate(Point p){
     for(size_t i=0;i<hosts.size();i++) if(effective(hosts[i]).rect.contains(p)) return int(i);
@@ -285,10 +296,10 @@ void scan(){
 }
 void back(int index,Point local){
     auto& h=hosts[index];bool active=pointerHost==index;
-    if(active) releaseClip();
     if(h.shown && h.shown->id==probeView) probe.reset();
-    h.pending.reset();h.shown.reset();
-    if(active) place(index,{h.d.rect.left+local.x,h.d.rect.top+local.y});else fence();
+    h.pending.reset();
+    auto retired=std::move(h.shown);
+    if(!active || !place(index,{h.d.rect.left+local.x,h.d.rect.top+local.y})) fence();
 }
 void activate(int index,Point cell,Point local,bool followPointer=false){
     if(index<0 || index>=int(hosts.size())) return;
@@ -324,6 +335,30 @@ void activate(int index,Point cell,Point local,bool followPointer=false){
         host->pending=std::move(v);
     }catch(const std::exception& e){problem=wide(e.what());notify(problem);pressure.reset();}
 }
+Point panelEdge(const Host& h,Point p,Edge edge){
+    Point physical=onPanel(h,p);
+    switch(edge){
+        case Edge::left:physical.x=h.d.rect.left;break;
+        case Edge::right:physical.x=h.d.rect.right-1;break;
+        case Edge::top:physical.y=h.d.rect.top;break;
+        case Edge::bottom:physical.y=h.d.rect.bottom-1;break;
+    }
+    return physical;
+}
+bool stillAtEdge(const Host& h,Point p,Edge edge){
+    const auto r=effective(h).rect;
+    if(!r.contains(p) || desk::neighbor(geometry,panelEdge(h,p,edge),edge)>=0) return false;
+    // Allow slight hand jitter while capture starts, but honor a reversal
+    // or a move onto an adjacent physical monitor before the first frame.
+    constexpr int slop=4;
+    switch(edge){
+        case Edge::left: return p.x-r.left<=slop;
+        case Edge::right: return r.right-1-p.x<=slop;
+        case Edge::top: return p.y-r.top<=slop;
+        case Edge::bottom: return r.bottom-1-p.y<=slop;
+    }
+    return false;
+}
 void frame(UINT id){
     for(size_t i=0;i<hosts.size();i++){
         auto& h=hosts[i];
@@ -334,21 +369,48 @@ void frame(UINT id){
             if(!v->render->present() || !pending) return;
             auto* src=source(v->source);
             if(!src) throw std::runtime_error("Display disconnected");
-            if(v->followPointer && !src->rect.contains(cursor())){
+            const auto before=cursor();
+            if((v->followPointer && !src->rect.contains(before)) ||
+               (v->gesture && (restrictedFocus || pointerHost!=int(i) || externalClip() ||
+                  !stillAtEdge(h,before,*v->gesture)))){
                 h.pending.reset();
                 return;
             }
             auto r=h.d.rect;
-            SetWindowPos(v->window,HWND_TOPMOST,r.left,r.top,r.width(),r.height(),SWP_NOACTIVATE|SWP_SHOWWINDOW);
             bool active=pointerHost==static_cast<int>(i);
-            if(active) releaseClip();
+            if(v->gesture){
+                auto land=desk::landing(onPanel(h,before),r,*v->gesture);
+                v->entry={land.x-r.left,land.y-r.top};
+            }
+            auto previous=std::move(h.shown);
             h.shown=std::move(h.pending);
             if(v->followPointer){
                 pointerHost=int(i);
                 nativeTravel=false;
                 v->sampledCursor=cursor();
                 fence();
-            }else if(active) place(i,onPage(h,{r.left+v->entry.x,r.top+v->entry.y}));else fence();
+            }else if(active){
+                auto dest=onPage(h,{r.left+v->entry.x,r.top+v->entry.y});
+                if(v->gesture){
+                    // Land beyond the one-pixel return zone, even when the
+                    // source and panel have different dimensions.
+                    auto step=desk::step(*v->gesture);
+                    dest=src->rect.clamp({dest.x+4*step.x,dest.y+4*step.y});
+                }
+                if(!place(int(i),dest)){
+                    h.shown=std::move(previous);
+                    place(int(i),before);
+                    return;
+                }
+            }else fence();
+            if(!SetWindowPos(v->window,HWND_TOPMOST,r.left,r.top,r.width(),r.height(),SWP_NOACTIVATE|SWP_SHOWWINDOW)){
+                h.shown=std::move(previous);
+                if(active) place(int(i),before);
+                else fence();
+                problem=L"Windows could not show the virtual page.";
+                notify(problem);
+                return;
+            }
             remember(h,*v);problem.clear();return;
         }catch(const std::exception& e){
             problem=wide(e.what());
@@ -376,13 +438,7 @@ void returnThroughEdge(int index,Point p,Edge edge){
 }
 bool crossPanel(int index,Point p,Edge edge){
     auto& h=hosts[index];
-    Point physical=onPanel(h,p);
-    switch(edge){
-        case Edge::left:physical.x=h.d.rect.left;break;
-        case Edge::right:physical.x=h.d.rect.right-1;break;
-        case Edge::top:physical.y=h.d.rect.top;break;
-        case Edge::bottom:physical.y=h.d.rect.bottom-1;break;
-    }
+    Point physical=panelEdge(h,p,edge);
     int next=desk::neighbor(geometry,physical,edge);
     if(next<0) return false;
     Point crossed=desk::adjacent(physical,edge);
@@ -510,11 +566,18 @@ void samplePageCursor(){
         return;
     }
 }
-void motion(Point delta){
+void motion(Point delta,ULONGLONG eventTime=GetTickCount64()){
+    // Packets queued on the previous desktop must never drive the new one.
+    if(eventTime<lastTransfer) return;
     if(restrictedFocus) return;
     RECT clipNow{};
     if(tour || probe || !enabled() || (!delta.x && !delta.y) || externalClip(clipNow)){pressure.reset();return;}
     Point p=cursor();
+    if(pointerHost>=0){
+        auto& origin=hosts[pointerHost];
+        if(origin.pending && origin.pending->gesture && !stillAtEdge(origin,p,*origin.pending->gesture))
+            origin.pending.reset();
+    }
     if(!nativeTravel && pointerHost>=0){
         const auto& h=hosts[pointerHost];
         if(auto edge=desk::homeCrossing(effective(h).rect,cellOf(h),p,delta)){
@@ -545,8 +608,8 @@ void motion(Point delta){
     auto nextCell=desk::adjacent(cellOf(h),*e);
     int distance=(*e==Edge::left || *e==Edge::right)?std::abs(delta.x):std::abs(delta.y);
     if(!pressure.push(*e,distance,GetTickCount64(),threshold)) return;
-    auto land=desk::landing(onPanel(h,p),h.d.rect,*e);
-    activate(index,nextCell,{land.x-h.d.rect.left,land.y-h.d.rect.top});
+    activate(index,nextCell,{});
+    if(h.pending) h.pending->gesture=e;
 }
 bool setup(){
     if(installer) return true;
@@ -920,8 +983,13 @@ LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
     case WM_INPUT:{
         RAWINPUT raw{};UINT bytes=sizeof(raw);
         if(GetRawInputData(reinterpret_cast<HRAWINPUT>(b),RID_INPUT,&raw,&bytes,sizeof(RAWINPUTHEADER))!=UINT(-1)
-          && raw.header.dwType==RIM_TYPEMOUSE && !(raw.data.mouse.usFlags&MOUSE_MOVE_ABSOLUTE))
-            motion({raw.data.mouse.lLastX,raw.data.mouse.lLastY});
+          && raw.header.dwType==RIM_TYPEMOUSE && !(raw.data.mouse.usFlags&MOUSE_MOVE_ABSOLUTE)){
+            auto now=GetTickCount64();
+            // Message times wrap after 2^32 ms. Only subtract a positive
+            // packet age, as the two clock reads may straddle a tick.
+            LONG age=LONG(DWORD(now)-DWORD(GetMessageTime()));
+            motion({raw.data.mouse.lLastX,raw.data.mouse.lLastY},now-std::max(0L,age));
+        }
         break;
     }
     case captureClosed: closed(static_cast<UINT>(a));return 0;

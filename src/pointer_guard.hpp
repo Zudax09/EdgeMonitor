@@ -18,10 +18,20 @@ inline bool excludes(desk::Point p){
     bool hit=std::any_of(blocked.begin(),blocked.end(),[&](auto r){return r.contains(p);});
     ReleaseSRWLockShared(&lock);return hit;
 }
+inline bool blocksMove(desk::Point proposed){
+    if(!excludes(proposed)) return false;
+    // A low-level hook sees the proposed position before Windows applies
+    // ClipCursor. Let Windows land on the last visible pixel when the clip
+    // already excludes the hidden output, even for a large movement.
+    RECT clip{};
+    if(!GetClipCursor(&clip) || IsRectEmpty(&clip)) return true;
+    desk::Rect bounds{clip.left,clip.top,clip.right,clip.bottom};
+    return excludes(bounds.clamp(proposed));
+}
 inline LRESULT CALLBACK mouse(int code,WPARAM message,LPARAM data){
     if(code==HC_ACTION && message==WM_MOUSEMOVE){
         auto p=reinterpret_cast<const MSLLHOOKSTRUCT*>(data)->pt;
-        if(excludes({p.x,p.y})) return 1;
+        if(blocksMove({p.x,p.y})) return 1;
     }
     return CallNextHookEx(nullptr,code,message,data);
 }
