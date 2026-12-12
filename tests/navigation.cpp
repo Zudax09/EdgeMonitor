@@ -302,6 +302,37 @@ int main(){
         }
     }
     std::cout<<"Rapid transitions, blocked warps and stale inputs passed in four display layouts.\n";
+    // Three equal panels. The entire return edge leads to a real screen.
+    // Keep a separate page visible while visiting and returning from the right.
+    homes();WritePrivateProfileStringW(L"Pages",nullptr,nullptr,ini.c_str());
+    fixture[2]=screen(L"right",{1920,0,3840,1080},false);
+    fixture[3]=screen(L"v1",{3840,0,5760,1080},true);
+    desktop={-1920,-2160,5760,1080};clip=desktop;scan();readPages();
+    assert(setPosition({L"right",L"v1",{1,0}}));
+    assert(setPosition({L"left",L"v3",{0,-1}}));
+    activate(0,{0,-1},{500,500});frame(hosts[0].pending->id);
+    auto other=hosts[0].shown->id;
+    place(2,{3839,500});motion({10,0});motion({60,0});
+    assert(hosts[2].pending);frame(hosts[2].pending->id);
+    assert(hosts[2].shown && hosts[2].shown->home.alternate);
+    testSetCursor(3840,500);motion({-8,0});
+    assert(pointerHost==1 && simulatedPointer.x==1919 && hosts[2].shown);
+    testSetCursor(1925,500);motion({6,0});
+    assert(pointerHost==2 && !nativeTravel);
+    testSetCursor(5759,500);motion({10,0});assert(hosts[2].shown);
+    motion({60,0});assert(!hosts[2].shown && !hosts[2].pending && pointerHost==2);
+    assert(simulatedPointer.x==1921 && hosts[0].shown->id==other && pages.size()==2);
+    // Outside the Home strip, further page assignments still work.
+    activate(2,{1,0},{500,500});frame(hosts[2].pending->id);
+    testSetCursor(5759,30);motion({10,0});motion({60,0});
+    assert((hosts[2].pending && hosts[2].pending->cell==Point{2,0}));
+    homes();
+    assert(setPosition({L"centre",L"v1",{1,0}}));
+    place(1,{600,500});activate(1,{1,0},{600,500});frame(hosts[1].pending->id);
+    assert(hosts[1].shown->home.alternate->edge==Edge::top);
+    testSetCursor(4800,0);motion({0,-10});motion({0,-60});
+    assert(!hosts[1].shown && pointerHost==1 && simulatedPointer.y==1078);
+    std::cout<<"Three equal monitors, shared exits, outer and center Home gestures passed.\n";
     std::cout<<"Hidden outputs blocked before presentation, after return and while paused; fitted landscape page on portrait host passed.\n";
     homes();DeleteFileW(file);
     std::cout<<"Desk geometry, shared crossings, hidden output recovery, position menus, saved edits and keyboard release passed.\n";

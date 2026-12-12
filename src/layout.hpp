@@ -125,6 +125,65 @@ inline int neighbor(const std::vector<Rect>& hosts, Point p, Edge e) {
     for (size_t i=0; i<hosts.size(); ++i) if(hosts[i].contains(next)) return static_cast<int>(i);
     return -1;
 }
+inline bool vertical(Edge e){return e==Edge::left || e==Edge::right;}
+struct Segment {
+    Edge edge;
+    int start,end;
+    bool operator==(const Segment&) const = default;
+    int size() const {return end-start;}
+    bool hits(Edge e,Point p) const {
+        int n=vertical(e)?p.y:p.x;
+        return e==edge && start<=n && n<end;
+    }
+};
+// Only the fitted page is reachable. Neighbor checks still use the actual
+// physical seam, even if the image has black margins or a drag is inset.
+inline std::vector<Segment> openSegments(const std::vector<Rect>& panels,Rect panel,Rect area,Edge e){
+    const bool v=vertical(e);
+    int first=v?area.top:area.left,limit=v?area.bottom:area.right;
+    std::vector<Segment> open;
+    for(int n=first;n<limit;++n){
+        Point p=v?Point{e==Edge::left?panel.left:panel.right-1,n}
+                 :Point{n,e==Edge::top?panel.top:panel.bottom-1};
+        if(neighbor(panels,p,e)<0){
+            if(open.empty() || open.back().end!=n) open.push_back({e,n,n+1});
+            else ++open.back().end;
+        }
+    }
+    return open;
+}
+struct HomeRoute {
+    std::vector<Segment> hints;
+    std::optional<Segment> alternate;
+};
+inline HomeRoute homeRoute(const std::vector<Rect>& panels,Rect panel,Rect area,Point cell){
+    HomeRoute route;
+    if(cell==Point{}) return route;
+    constexpr Edge edges[]={Edge::top,Edge::bottom,Edge::left,Edge::right};
+    // The ordinary reverse gesture stays immediate, even on a tiny strip.
+    // Add a larger target when no comfortably reachable strip exists.
+    constexpr int minimum=80;
+    for(auto e:edges) if(adjacent(cell,e)==Point{}){
+        for(auto s:openSegments(panels,panel,area,e)){
+            if(s.size()==(vertical(e)?area.height():area.width())) return route;
+            if(s.size()>=minimum) route.hints.push_back(s);
+        }
+        if(!route.hints.empty()) return route;
+    }
+    // Prefer continuing in the original direction. If both sides are
+    // shared, pick the longest free run, with top first for equal lengths.
+    Segment best{Edge::top,0,0},forward=best;
+    for(auto e:edges) for(auto s:openSegments(panels,panel,area,e)){
+        if(s.size()>best.size()) best=s;
+        if(step(e)==cell && s.size()>forward.size()) forward=s;
+    }
+    if(forward.size()>=2*minimum) best=forward;
+    if(!best.size()) return route;
+    int inset=best.size()/4;
+    route.alternate=Segment{best.edge,best.start+inset,best.end-inset};
+    route.hints.push_back(*route.alternate);
+    return route;
+}
 struct Pressure {
     std::optional<Edge> edge;
     int distance=0;

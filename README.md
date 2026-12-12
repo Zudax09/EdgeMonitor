@@ -41,7 +41,13 @@ To leave a window on the virtual page, release the title bar there first. Bring 
 
 If you change your mind while the page is opening, move back into the desktop or cross onto another monitor. EdgeMonitor cancels the pending switch. Once the page is visible, moving through an exposed part of the opposite edge brings you home.
 
-**Page to the right of a portrait monitor?** Move left above or below the height of the center screen to bring just the portrait monitor home. Moving left through the shared middle takes you to the center screen. If the entire edge is shared, choose **Open on** for that monitor, then **Home**.
+### 4. Get home when another monitor is in the way
+
+Follow the **Home** arrow and push through the highlighted strip. The guide disappears after about two seconds. The gesture keeps working, including while you hold a window by its title bar. Only that monitor comes home.
+
+- **Portrait screen on the right.** If the page is to its right, push left above or below the center screen. Moving left through the shared middle still takes you to the center screen.
+- **Three equal screens in a row.** Push right to open a page beyond the right screen. To come home, push right again through the middle half of that same outside edge. On the left screen, push left twice. The ends of the edge remain available for more pages.
+- **Both sides shared.** If you opened a side page on the middle screen from the tray, look for the Home strip on the top or bottom. EdgeMonitor picks an exposed section you can reach. You can also choose **Open on** for that monitor, then **Home**.
 
 During a title-bar drag, EdgeMonitor leaves room for the window where it could otherwise spill onto another physical monitor. You can pull back as soon as the window reaches the return edge. Let go to use the full page again. Oversized windows and apps with custom drag controls may still overlap another screen.
 

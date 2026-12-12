@@ -13,7 +13,9 @@ Opening a page uses its existing Windows resolution, refresh rate and position. 
 
 For two 1920 × 1080 landscape panels and a centered 1080 × 1920 portrait panel on the right, the portrait panel extends 420 pixels above and below the center panel. The shared middle section leads to the real panel. The exposed sections can lead to virtual pages. The angle of a panel on the desk requires no software adjustment.
 
-If you put a page to the right of the portrait monitor, push left above or below the center monitor to bring the portrait monitor home. If the entire edge is shared, choose Open on for that monitor, then Home.
+If you put a page to the right of the portrait monitor, push left above or below the center monitor to bring the portrait monitor home. Follow the Home arrow when you see it. The highlighted strip still works after the arrow disappears.
+
+With three equal screens in a row, push right to open a page beyond the right screen. Push right again through the middle half of the outside edge to come home. The left screen works the same way going left. If both sides are shared, look for Home along the top or bottom. You can keep holding a window throughout the trip.
 
 When you drag a window by its title bar, EdgeMonitor leaves room for it to clear nearby physical screens. Let go to use the full page again. Oversized windows and apps with custom drag controls can still overlap another screen.
 

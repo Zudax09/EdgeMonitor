@@ -10,6 +10,30 @@ int main(){
         assert(neighbor(hosts,{0,y},Edge::left)==0);
     }
     for(int y=-420;y<1500;y++) if(y<0||y>=1080) assert(neighbor(hosts,{1920,y},Edge::left)==-1);
+    auto portrait=homeRoute(hosts,hosts[2],hosts[2],{1,0});
+    assert(!portrait.alternate && portrait.hints.size()==2);
+    assert((portrait.hints[0]==Segment{Edge::left,-420,0}));
+    assert((portrait.hints[1]==Segment{Edge::left,1080,1500}));
+    // Letterboxing can make both exposed strips unreachable.
+    auto narrow=homeRoute(hosts,hosts[2],{1920,200,3000,880},{1,0});
+    assert(narrow.alternate && narrow.alternate->hits(Edge::right,{2999,540}));
+    auto sliver=homeRoute(hosts,hosts[2],{1920,-2,3000,1082},{1,0});
+    assert(sliver.alternate && sliver.alternate->edge==Edge::right);
+    for(auto edge:{Edge::left,Edge::right,Edge::top,Edge::bottom}){
+        auto d=step(edge);
+        auto tile=[d](int i){
+            int x=1920*i*d.x,y=1080*i*d.y;
+            return Rect{x,y,x+1920,y+1080};
+        };
+        std::vector<Rect> row{tile(-1),tile(0),tile(1)};
+        auto outer=homeRoute(row,row[2],row[2],d);
+        assert(outer.alternate && outer.alternate->edge==edge);
+        assert(outer.alternate->hits(edge,{row[2].left+960,row[2].top+540}));
+        assert(!outer.alternate->hits(edge,{row[2].left+10,row[2].top+10}));
+        auto middle=homeRoute(row,row[1],row[1],d);
+        assert(middle.alternate && vertical(middle.alternate->edge)!=vertical(edge));
+        assert(homeRoute({row[1]},row[1],row[1],d).hints.empty());
+    }
     for(auto &r:hosts) for(auto e:{Edge::left,Edge::right,Edge::top,Edge::bottom}){
         auto p=landing({r.left+17,r.top+9},r,e); assert(r.contains(p));
         assert(adjacent(adjacent({0,0},e),e)!=Point{});

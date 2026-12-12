@@ -1,4 +1,8 @@
-# EdgeMonitor 0.1.6
+# EdgeMonitor 0.1.7
+
+## A mouse-only way home
+
+Shared borders still take you to the next physical screen. A brief **Home** arrow marks where to push when another monitor occupies some or all of the way back. If three screens line up, push right through the rightmost edge to open a page, then push through the middle of that same edge to bring just that screen home. You can keep holding a window the whole way. The gesture stays available after the arrow disappears.
 
 ## Dragging beside another monitor
 
@@ -29,6 +33,8 @@ Hold a window by its title bar. Drag up through the center monitor’s top edge,
 The three-monitor animation opens with that round trip. It then shows how to leave the note on its page and come back for it. The Windows walkthrough also carries its own window out and back before the persistence and video tests. [Watch the three-monitor video](https://zudax09.github.io/EdgeMonitor/assets/three-monitor-desk.mp4) · [Download for Windows](docs/downloads/EdgeMonitor-Windows-x64.zip?raw=1)
 
 ## Tested on Windows
+
+Version 0.1.7 marked both exposed sections on the portrait screen. Crossing the shared middle still reached the center monitor. A separate test profile on the same PC put a page beyond the left monitor, whose whole right edge touches the center screen. A second push left brought a held window home without overlapping the center. The Windows controller tests also exercised three equal screens in a row, including a side page on the middle screen. Geometry tests covered vertical stacks, narrow gaps and fitted pages.
 
 On the three-monitor desk, a 680 × 375 test window used to extend 349 pixels onto the portrait monitor when entering the page above the center screen. With 0.1.6, six straight and diagonal round trips at three window heights showed no overlap at the measured positions. Four trips included releasing the window and picking it up again. Both exposed sections of the portrait monitor’s left edge returned it home, and the shared middle still led to the center screen.
 

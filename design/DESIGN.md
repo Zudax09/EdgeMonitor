@@ -12,6 +12,12 @@ Use Windows controls for the scratchpad, captions and **Stop demo** button. Show
 
 Follow the scratchpad from home through the upper edge, then check that its text survives the trip home and back. Compare the final measurements with **Display status and timing**. Check that stopping and completing the tour both return the panels home and preserve saved page positions. In the site preview, check autoplay, pause, scrubbing, stepping, and reduced motion at desktop and phone widths.
 
+## Home guidance on a live page
+
+Leave an unobstructed return edge unmarked. When a neighboring panel shares that edge, show a mint line along each usable section with a charcoal label, an outward arrow and the word **Home**. Keep the guide still, click-through and visible for about two seconds. It belongs to the physical panel and never appears in the captured virtual desktop.
+
+Shared pixels always lead to real neighbors. If the return edge offers too little space, mark the middle half of an exposed run, favoring the direction that opened the page. Preserve the remaining edge for deeper pages. Verify equal-height screens, offsets, stacked screens, fitted pages with black margins and a held-window return.
+
 ## Owner feedback · 12 December 2026
 
 The owner described the launch page as “almost perfect” and specifically liked its simplicity. Preserve its light masthead, dark hero, typography, spacing and compact setup section when extending the site.

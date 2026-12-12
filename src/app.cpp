@@ -3,6 +3,7 @@
 #include "projector.hpp"
 #include "probe.hpp"
 #include "showcase.hpp"
+#include "home_hint.hpp"
 #include <windowsx.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -60,6 +61,8 @@ struct View {
     bool followPointer=false;
     std::optional<Edge> gesture;
     std::optional<Drag> drag;
+    desk::HomeRoute home;
+    std::vector<HWND> hints;
     UINT id=0;
     HWND window=nullptr;
     ULONGLONG started=GetTickCount64();
@@ -227,6 +230,22 @@ std::optional<Drag> pageDrag(int index,HWND window,Point grab,Rect page){
 Rect navigationBounds(const Host& h){
     return h.shown && h.shown->drag?h.shown->drag->bounds:effective(h).rect;
 }
+void refreshHome(Host& h,bool entering=false){
+    if(!h.shown) return;
+    auto& view=*h.shown;
+    auto r=navigationBounds(h);
+    auto first=onPanel(h,{r.left,r.top}),last=onPanel(h,{r.right-1,r.bottom-1});
+    Rect area{first.x,first.y,last.x+1,last.y+1};
+    auto route=desk::homeRoute(geometry,h.d.rect,area,view.cell);
+    bool changed=route.hints!=view.home.hints;
+    view.home=std::move(route);
+    if(!entering && !changed) return;
+    for(HWND hint:view.hints) if(GetWindow(hint,GW_OWNER)==view.window) DestroyWindow(hint);
+    view.hints.clear();
+    if(!ready || tour || probe || restrictedFocus) return;
+    for(auto span:view.home.hints)
+        if(auto hint=homeHint::show(view.window,area,span)) view.hints.push_back(hint);
+}
 void releaseClip(){
     RECT current{};
     if(ownsClip && GetClipCursor(&current) && EqualRect(&current,&owned)) ClipCursor(nullptr);
@@ -245,6 +264,7 @@ bool applyFence(){
 void fence(){guardOutputs();applyFence();}
 bool place(int index,Point p){
     if(externalClip()) return false;
+    const bool entering=pointerHost!=index;
     if(pointerHost>=0 && pointerHost!=index && hosts[pointerHost].shown)
         hosts[pointerHost].shown->drag.reset();
     pointerHost=index;
@@ -258,6 +278,8 @@ bool place(int index,Point p){
     lastTransfer=GetTickCount64();
     auto landed=cursor();
     if(hosts[index].shown) hosts[index].shown->sampledCursor=landed;
+    if(entering && hosts[index].shown && IsWindowVisible(hosts[index].shown->window))
+        refreshHome(hosts[index],true);
     return effective(hosts[index]).rect.contains(landed);
 }
 int locate(Point p){
@@ -328,6 +350,7 @@ void scan(){
     }
     hosts=std::move(rebuilt);virtuals=std::move(vs);
     geometry.clear();for(auto& h:hosts) geometry.push_back(h.d.rect);
+    for(auto& h:hosts) refreshHome(h);
     readPages();
     pointerHost=-1;
     if(enabled()){
@@ -463,6 +486,7 @@ void frame(UINT id){
                 notify(problem);
                 return;
             }
+            refreshHome(h,true);
             remember(h,*v);problem.clear();return;
         }catch(const std::exception& e){
             problem=wide(e.what());
@@ -486,6 +510,9 @@ void returnThroughEdge(int index,Point p,Edge edge){
     const auto& h=hosts[index];
     auto physical=onPanel(h,p);
     auto dest=desk::landing(physical,h.d.rect,edge);
+    // A second push through the outside edge wraps to the shared side of
+    // Home. Leave space for the held window before restoring free travel.
+    if(auto drag=pageDrag(index,movingWindow(),p,h.d.rect)) dest=drag->bounds.clamp(dest);
     back(index,{dest.x-h.d.rect.left,dest.y-h.d.rect.top});
 }
 bool crossPanel(int index,Point p,Edge edge){
@@ -610,6 +637,7 @@ void samplePageCursor(){
             if(drag && drag->window!=moving){
                 drag.reset();
                 applyFence();
+                refreshHome(h);
                 h.shown->sampledCursor=p;
                 return;
             }
@@ -618,7 +646,7 @@ void samplePageCursor(){
                 auto next=pageDrag(int(i),moving,p,effective(h).rect);
                 if(next && effective(h).rect.contains(p)){
                     drag=next;
-                    if(applyFence()) p=cursor();
+                    if(applyFence()){p=cursor();refreshHome(h);}
                     else drag.reset();
                 }
             }else if(ownsClip && EqualRect(&current,&fullDesktop) && navigationBounds(h).contains(p)){
@@ -683,6 +711,12 @@ void motion(Point delta,ULONGLONG eventTime=GetTickCount64()){
     auto nextCell=desk::adjacent(cellOf(h),*e);
     int distance=(*e==Edge::left || *e==Edge::right)?std::abs(delta.x):std::abs(delta.y);
     if(!pressure.push(*e,distance,GetTickCount64(),threshold)) return;
+    // A real neighbor has already won in crossPanel. Only the marked
+    // section consumes this push, leaving the rest for further pages.
+    if(h.shown && h.shown->home.alternate && h.shown->home.alternate->hits(*e,onPanel(h,p))){
+        returnThroughEdge(index,p,*e);
+        return;
+    }
     activate(index,nextCell,{});
     if(h.pending) h.pending->gesture=e;
 }
