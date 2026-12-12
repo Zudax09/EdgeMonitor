@@ -14,19 +14,13 @@ Choose **Exit EdgeMonitor** in the tray, extract the whole ZIP into a fresh fold
 
 ## Set up your desk
 
-To open a page by pushing past the **top of your center monitor**, first enable the virtual displays in Windows, then assign one to that edge in EdgeMonitor. The virtual display can sit off to the side in Windows and still open above the center monitor when you use the gesture.
+**You can leave the virtual displays where Windows puts them.** They can share a full edge with a physical monitor. EdgeMonitor keeps the pointer off hidden displays during normal use. The edge you assign in the tray determines where a page opens.
 
 ### 1. Identify your monitors in Windows
 
 1. Extract the entire ZIP to a folder you want to keep and run **EdgeMonitor.exe**. On first launch, approve the bundled virtual display driver setup. EdgeMonitor supports one to three physical monitors and adds three virtual displays on a fresh setup.
 2. Open **Windows Settings → System → Display** and click **Identify**. A number appears on each physical screen. Note which one is your center monitor. Keep a physical monitor as your main display, and keep the physical screens arranged as they sit on your desk.
 3. Select each virtual display in the diagram. Choose **Extend desktop to this display** if it is disconnected, then apply the change.
-
-> **Where to put virtual displays.** You can keep your current layout. EdgeMonitor uses the gesture assignments below and protects shared edges while it controls the pointer. Windows can still carry the pointer onto an adjacent virtual display when EdgeMonitor is closed or an administrator window takes control. To reduce accidental crossings in those situations, move **only the virtual displays** into a diagonal staircase off an outside corner, as shown below. Keep as little shared edge as Windows allows, then click **Apply**.
-
-![Example display layout. Physical monitors 1 and 2 are landscape, with portrait monitor 3 on their right. Virtual displays 5, 4 and 6 step diagonally up and right from the corner of monitor 3.](media/display-layout.svg)
-
-In this example, **2** is the center monitor. The display numbers on your PC may differ.
 
 ### 2. Assign a virtual page above the center monitor
 
@@ -35,7 +29,7 @@ Your first push through a free edge can assign an available display automaticall
 1. Click the **EdgeMonitor icon** in the Windows notification area near the clock. If it is hidden, open the tray overflow. You can also press **Ctrl+Alt+M**. If another app owns that shortcut, try **Ctrl+Alt+Shift+M**.
 2. Choose **Assign a virtual page to an edge**. Pick a **virtual display** marked **Unassigned**. A page already in use lists its physical monitor and direction.
 3. Choose the **physical monitor** you want to switch, then **Above**. On a horizontal desk the menu adds **Left**, **Center**, or **Right** beside the display name, which helps when two monitors are the same model. For example, if your center monitor is Display 2, the path is **Assign a virtual page to an edge → an unassigned display → Display 2 → Above**. That direction now belongs to the selected virtual display.
-4. Reopen the tray. Choose **Open on Display 2 → 1 above** to visit the page immediately. Choose **Open on Display 2 → Home** to bring just that monitor back. Each monitor has its own **Open on** row, and a checkmark marks its current page.
+4. Reopen the tray. In this example, choose **Open on Display 2 → 1 above** to visit the page immediately, or **Open on Display 2 → Home** to bring just that monitor back. Use the number Windows showed on your center monitor. A checkmark marks the current page.
 
 **Used by Display …** means another virtual page already occupies that direction. Pick a free direction, or select the other virtual display and choose **Unassign this page**. **Shared edge, open from menu** means a physical neighbor spans that entire edge. You can still open the assigned page through **Open on**. Choose a side with an exposed section if you want to reach it with the mouse.
 
@@ -109,6 +103,8 @@ The built-in test draws animated color bars on the virtual display. It reports t
 
 <details>
 <summary><strong>Display setup and troubleshooting</strong></summary>
+
+**If the pointer disappears after you exit EdgeMonitor**, Windows can still move it onto an extended virtual display. Move back across the same border or reopen EdgeMonitor to restore pointer protection.
 
 **If switching stops while Task Manager has focus**, click a regular window to restore gestures. Windows can stop delivering relative mouse movement to EdgeMonitor while an elevated app is active. If Windows itself moves your pointer onto an assigned virtual display, EdgeMonitor follows it and shows the page on its assigned monitor. Move back onto that monitor’s physical desktop to return home.
 
