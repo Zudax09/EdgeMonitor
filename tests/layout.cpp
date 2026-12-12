@@ -33,6 +33,29 @@ int main(){
     const auto group=bounds(hosts);
     assert(group.left==-1920 && group.top==-420 && group.right==3000 && group.bottom==1500);
     assert(!intersects(group,{3000,0,4920,1080}));
+    // A center-page drag lands above the neighboring portrait monitor.
+    const Rect upper{1080,-1500,3000,-420};
+    const Rect held{500,-20,1180,355};
+    auto safe=dragBounds(upper,held,{1000,0},hosts,1);
+    assert(safe.bottom-1+355==hosts[2].top && safe.top==upper.top);
+    assert(safe.left==upper.left && safe.right==upper.right);
+    // A window may extend onto its own host, but never across the diagonal
+    // corner onto the center monitor. A tall overhang favors a horizontal cut.
+    auto corner=dragBounds({-1920,-1080,0,0},held,{1000,0},hosts,0);
+    assert(corner.bottom==0 && corner.right==-179);
+    assert(homeCrossing(safe,{0,-1},{2080,safe.bottom-1},{0,4})==Edge::bottom);
+    assert(!homeCrossing(upper,{0,-1},{2080,safe.bottom-1},{0,4}));
+    for(auto region:{safe,corner,dragBounds({0,-2211,1080,-291},held,{1000,0},hosts,2)}){
+        for(int x:{region.left,region.right-1}) for(int y:{region.top,region.bottom-1}){
+            Rect placed{x-500,y-20,x+180,y+355};
+            assert(!intersects(placed,hosts[1]) && !intersects(placed,hosts[2]));
+        }
+    }
+    assert(dragBounds(upper,{500,-20,1180,1700},{1000,0},hosts,1).bottom==upper.bottom);
+    auto side=dragBounds({3000,0,4920,1080},held,{1000,0},hosts,0);
+    assert(side.left==3500 && side.right==4920);
+    assert(dragBounds({-3840,0,-1920,1080},held,{1000,0},hosts,1).right==-2099);
+    assert(dragBounds({0,1080,1920,2160},held,{1000,0},hosts,0).top==1100);
     assert(intersects(group,{-500,-300,0,0}));
     // Translate, rotate and reflect the desk. Each shared pixel must still route to its neighbor.
     for(int flip:{-1,1}) for(int turn=0;turn<4;turn++){

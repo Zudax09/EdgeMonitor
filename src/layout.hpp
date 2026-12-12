@@ -30,6 +30,31 @@ inline Rect bounds(const std::vector<Rect>& screens){
 inline bool intersects(Rect a,Rect b){
     return std::max(a.left,b.left)<std::min(a.right,b.right) && std::max(a.top,b.top)<std::min(a.bottom,b.bottom);
 }
+// A window follows its title-bar grab point. Inset only the edges where the
+// overhang would reach another physical display in Windows coordinates.
+inline Rect dragBounds(Rect page,Rect window,Point grab,const std::vector<Rect>& panels,int host){
+    Rect allowed=page;
+    for(size_t i=0;i<panels.size();++i){
+        if(int(i)==host) continue;
+        const auto other=panels[i];
+        // Cursor positions that put at least one window pixel on this panel.
+        const Rect blocked{other.left-(window.right-grab.x)+1,other.top-(window.bottom-grab.y)+1,
+                           other.right+(grab.x-window.left),other.bottom+(grab.y-window.top)};
+        if(!intersects(allowed,blocked)) continue;
+        Rect horizontal=allowed,vertical=allowed;
+        if(other.left>=page.right) horizontal.right=blocked.left;
+        else if(other.right<=page.left) horizontal.left=blocked.right;
+        else horizontal.right=horizontal.left;
+        if(other.top>=page.bottom) vertical.bottom=blocked.top;
+        else if(other.bottom<=page.top) vertical.top=blocked.bottom;
+        else vertical.bottom=vertical.top;
+        // At a diagonal corner either cut works. Keep the larger usable area.
+        auto area=[](Rect r){return r.width()<32 || r.height()<32?0:std::int64_t(r.width())*r.height();};
+        allowed=area(horizontal)>area(vertical)?horizontal:vertical;
+        if(!area(allowed)) return page;
+    }
+    return allowed;
+}
 inline Rect excludeOutput(Rect region,Rect host,Rect output){
     if(!intersects(region,output)) return region;
     Rect best=host;

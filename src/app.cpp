@@ -49,12 +49,17 @@ ULONGLONG probeStart=0;
 bool sampled=false,measuring=false;
 std::wstring result;
 desk::Pressure pressure;
+struct Drag {
+    HWND window;
+    Rect bounds;
+};
 struct View {
     std::wstring source;
     Point cell{}, entry{};
     std::optional<Point> sampledCursor;
     bool followPointer=false;
     std::optional<Edge> gesture;
+    std::optional<Drag> drag;
     UINT id=0;
     HWND window=nullptr;
     ULONGLONG started=GetTickCount64();
@@ -180,6 +185,48 @@ bool externalClip(RECT& cur){
     return !EqualRect(&cur,&fullDesktop) && !(ownsClip && EqualRect(&cur,&owned));
 }
 bool externalClip(){RECT cur{};return externalClip(cur);}
+struct Grip { HWND window; Point offset,size; };
+std::optional<Grip> grip;
+void trackGrip(USHORT buttons){
+    if(!buttons) return;
+    const bool swapped=GetSystemMetrics(SM_SWAPBUTTON)!=0;
+    if(buttons&(swapped?RI_MOUSE_RIGHT_BUTTON_UP:RI_MOUSE_LEFT_BUTTON_UP)) grip.reset();
+    if(!(buttons&(swapped?RI_MOUSE_RIGHT_BUTTON_DOWN:RI_MOUSE_LEFT_BUTTON_DOWN))) return;
+    grip.reset();
+    if(restrictedFocus || !enabled() || tour || probe) return;
+    // A move notification can arrive before the dragged window catches up
+    // with the pointer. Measure the original grab before that first move.
+    DWORD pos=GetMessagePos();
+    POINT p{GET_X_LPARAM(pos),GET_Y_LPARAM(pos)};
+    HWND window=GetAncestor(WindowFromPoint(p),GA_ROOT);
+    RECT r{};
+    if(window && GetWindowRect(window,&r) && PtInRect(&r,p))
+        grip=Grip{window,{p.x-r.left,p.y-r.top},{r.right-r.left,r.bottom-r.top}};
+}
+HWND movingWindow(){
+    if(!(GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON)?VK_RBUTTON:VK_LBUTTON)&0x8000)) return nullptr;
+    GUITHREADINFO info{sizeof(info)};
+    if(!GetGUIThreadInfo(0,&info) || !(info.flags&GUI_INMOVESIZE)) return nullptr;
+    return info.hwndMoveSize;
+}
+std::optional<Drag> pageDrag(int index,HWND window,Point grab,Rect page){
+    RECT rect{};
+    if(!window || !GetWindowRect(window,&rect)) return {};
+    const bool original=grip && grip->window==window &&
+        grip->size==Point{rect.right-rect.left,rect.bottom-rect.top};
+    if(original) grab={rect.left+grip->offset.x,rect.top+grip->offset.y};
+    // Exclude resize handles and keyboard moves.
+    Rect interior{rect.left+5,rect.top+5,rect.right-5,rect.bottom-5};
+    if(!interior.contains(grab)) return {};
+    // Allow for a delayed window position when the press wasn't observed.
+    const int pad=original?0:8;
+    auto bounds=desk::dragBounds(page,{rect.left-pad,rect.top-pad,rect.right+pad,rect.bottom+pad},grab,geometry,index);
+    if(bounds.width()==page.width() && bounds.height()==page.height()) return {};
+    return Drag{window,bounds};
+}
+Rect navigationBounds(const Host& h){
+    return h.shown && h.shown->drag?h.shown->drag->bounds:effective(h).rect;
+}
 void releaseClip(){
     RECT current{};
     if(ownsClip && GetClipCursor(&current) && EqualRect(&current,&owned)) ClipCursor(nullptr);
@@ -190,7 +237,7 @@ bool applyFence(){
     auto region=desk::bounds(geometry);
     nativeTravel=!hosts[pointerHost].shown;
     if(nativeTravel) for(const auto& v:virtuals) region=desk::excludeOutput(region,hosts[pointerHost].d.rect,v.rect);
-    RECT want=native(nativeTravel?region:effective(hosts[pointerHost]).rect);
+    RECT want=native(nativeTravel?region:navigationBounds(hosts[pointerHost]));
     if(!ClipCursor(&want)) return false;
     ownsClip=true;owned=want;
     return true;
@@ -198,9 +245,11 @@ bool applyFence(){
 void fence(){guardOutputs();applyFence();}
 bool place(int index,Point p){
     if(externalClip()) return false;
+    if(pointerHost>=0 && pointerHost!=index && hosts[pointerHost].shown)
+        hosts[pointerHost].shown->drag.reset();
     pointerHost=index;
     guardOutputs();
-    auto dest=effective(hosts[index]).rect.clamp(p);
+    auto dest=navigationBounds(hosts[index]).clamp(p);
     // Replace the old fence directly. Releasing it first lets live input
     // cross a Windows seam between the warp and the new fence.
     pressure.reset();
@@ -346,7 +395,7 @@ Point panelEdge(const Host& h,Point p,Edge edge){
     return physical;
 }
 bool stillAtEdge(const Host& h,Point p,Edge edge){
-    const auto r=effective(h).rect;
+    const auto r=navigationBounds(h);
     if(!r.contains(p) || desk::neighbor(geometry,panelEdge(h,p,edge),edge)>=0) return false;
     // Allow slight hand jitter while capture starts, but honor a reversal
     // or a move onto an adjacent physical monitor before the first frame.
@@ -392,10 +441,13 @@ void frame(UINT id){
             }else if(active){
                 auto dest=onPage(h,{r.left+v->entry.x,r.top+v->entry.y});
                 if(v->gesture){
+                    v->drag=pageDrag(int(i),movingWindow(),before,src->rect);
+                    auto bounds=navigationBounds(h);
+                    dest=bounds.clamp(dest);
                     // Land beyond the one-pixel return zone, even when the
                     // source and panel have different dimensions.
                     auto step=desk::step(*v->gesture);
-                    dest=src->rect.clamp({dest.x+4*step.x,dest.y+4*step.y});
+                    dest=bounds.clamp({dest.x+4*step.x,dest.y+4*step.y});
                 }
                 if(!place(int(i),dest)){
                     h.shown=std::move(previous);
@@ -540,7 +592,8 @@ bool watchPageCursor(){
 }
 void samplePageCursor(){
     if(restrictedFocus){followDesktop(cursor());return;}
-    if(externalClip()) return;
+    RECT current{};
+    if(externalClip(current)) return;
     auto p=cursor();
     if(nativeTravel){
         int i=locate(p);
@@ -551,7 +604,29 @@ void samplePageCursor(){
     for(size_t i=0;i<hosts.size();++i){
         auto& h=hosts[i];
         if(!h.shown) continue;
-        auto r=effective(h).rect;
+        if(pointerHost==int(i)){
+            auto& drag=h.shown->drag;
+            HWND moving=movingWindow();
+            if(drag && drag->window!=moving){
+                drag.reset();
+                applyFence();
+                h.shown->sampledCursor=p;
+                return;
+            }
+            // A window can be dropped on the page and picked up again later.
+            if(moving && !drag){
+                auto next=pageDrag(int(i),moving,p,effective(h).rect);
+                if(next && effective(h).rect.contains(p)){
+                    drag=next;
+                    if(applyFence()) p=cursor();
+                    else drag.reset();
+                }
+            }else if(ownsClip && EqualRect(&current,&fullDesktop) && navigationBounds(h).contains(p)){
+                // Windows can clear confinement after the button-up packet.
+                applyFence();
+            }
+        }
+        auto r=navigationBounds(h);
         if(!r.contains(p)){h.shown->sampledCursor.reset();continue;}
         auto previous=h.shown->sampledCursor;
         h.shown->sampledCursor=p;
@@ -580,7 +655,7 @@ void motion(Point delta,ULONGLONG eventTime=GetTickCount64()){
     }
     if(!nativeTravel && pointerHost>=0){
         const auto& h=hosts[pointerHost];
-        if(auto edge=desk::homeCrossing(effective(h).rect,cellOf(h),p,delta)){
+        if(auto edge=desk::homeCrossing(navigationBounds(h),cellOf(h),p,delta)){
             if(!crossPanel(pointerHost,p,*edge)) returnThroughEdge(pointerHost,p,*edge);
             return;
         }
@@ -598,8 +673,8 @@ void motion(Point delta,ULONGLONG eventTime=GetTickCount64()){
         SetCursorPos(p.x,p.y);
     }
     auto& h=hosts[index];
-    const auto r=effective(h).rect;
-    if(!r.contains(p)){place(index,onPage(h,p));return;}
+    const auto r=navigationBounds(h);
+    if(!effective(h).rect.contains(p)){place(index,onPage(h,p));return;}
     if(index!=pointerHost || !ownsClip || !EqualRect(&clipNow,&owned)){pointerHost=index;fence();pressure.reset();}
     if(h.pending) return;
     auto e=desk::outward(r,p,delta);
@@ -984,6 +1059,7 @@ LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
         RAWINPUT raw{};UINT bytes=sizeof(raw);
         if(GetRawInputData(reinterpret_cast<HRAWINPUT>(b),RID_INPUT,&raw,&bytes,sizeof(RAWINPUTHEADER))!=UINT(-1)
           && raw.header.dwType==RIM_TYPEMOUSE && !(raw.data.mouse.usFlags&MOUSE_MOVE_ABSOLUTE)){
+            trackGrip(raw.data.mouse.usButtonFlags);
             auto now=GetTickCount64();
             // Message times wrap after 2^32 ms. Only subtract a positive
             // packet age, as the two clock reads may straddle a tick.

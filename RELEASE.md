@@ -1,4 +1,8 @@
-# EdgeMonitor 0.1.5
+# EdgeMonitor 0.1.6
+
+## Dragging beside another monitor
+
+When you drag a window onto a virtual page, EdgeMonitor uses the size of the window and where you grabbed its title bar to keep it clear of neighboring physical screens. Drag back to return home, or release the window to use the full page. This also works when you pick the window up again. Oversized windows and custom drag controls can still overlap a neighboring screen.
 
 ## Fast edge gestures
 
@@ -25,6 +29,10 @@ Hold a window by its title bar. Drag up through the center monitor’s top edge,
 The three-monitor animation opens with that round trip. It then shows how to leave the note on its page and come back for it. The Windows walkthrough also carries its own window out and back before the persistence and video tests. [Watch the three-monitor video](https://zudax09.github.io/EdgeMonitor/assets/three-monitor-desk.mp4) · [Download for Windows](docs/downloads/EdgeMonitor-Windows-x64.zip?raw=1)
 
 ## Tested on Windows
+
+On the three-monitor desk, a 680 × 375 test window used to extend 349 pixels onto the portrait monitor when entering the page above the center screen. With 0.1.6, six straight and diagonal round trips at three window heights showed no overlap at the measured positions. Four trips included releasing the window and picking it up again. Both exposed sections of the portrait monitor’s left edge returned it home, and the shared middle still led to the center screen.
+
+The extracted 0.1.6 ZIP’s five-second test measured 156.8 source and 96.2 submitted frames/s on the 165.0 Hz center panel. All three SDR samples matched.
 
 On the three-monitor desk, reversing direction by 64 pixels during capture startup used to open a late page on each monitor. Version 0.1.5 canceled all three switches and completed 24 rapid round trips across the three panels with regular permissions. A disposable window traveled up and back on both landscape panels with its title bar held, and the pointer crossed the shared portrait border in both directions. The controller tests exercise 200 round trips across four simulated Windows layouts, including full and partial shared edges.
 

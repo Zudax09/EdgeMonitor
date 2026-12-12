@@ -2,8 +2,8 @@
 1 RT_MANIFEST "app.manifest"
 1 ICON "app.ico"
 1 VERSIONINFO
-FILEVERSION 0,1,5,0
-PRODUCTVERSION 0,1,5,0
+FILEVERSION 0,1,6,0
+PRODUCTVERSION 0,1,6,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -13,7 +13,7 @@ BEGIN
   BEGIN
    VALUE "FileDescription", "EdgeMonitor virtual display navigation\0"
    VALUE "ProductName", "EdgeMonitor\0"
-   VALUE "FileVersion", "0.1.5\0"
+   VALUE "FileVersion", "0.1.6\0"
    VALUE "OriginalFilename", "EdgeMonitor.exe\0"
   END
  END

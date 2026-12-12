@@ -39,7 +39,11 @@ Grab a disposable window by its title bar on the center desktop. Aim for an expo
 
 To leave a window on the virtual page, release the title bar there first. Bring just the pointer back down through the edge. Next time you push up, the window is still there. Moving across a shared physical border still takes the pointer to the neighboring monitor.
 
-If you change your mind while the page is opening, move back into the desktop or cross onto another monitor. EdgeMonitor cancels the pending switch. Once the page is visible, moving through the opposite edge brings you home immediately.
+If you change your mind while the page is opening, move back into the desktop or cross onto another monitor. EdgeMonitor cancels the pending switch. Once the page is visible, moving through an exposed part of the opposite edge brings you home.
+
+**Page to the right of a portrait monitor?** Move left above or below the height of the center screen to bring just the portrait monitor home. Moving left through the shared middle takes you to the center screen. If the entire edge is shared, choose **Open on** for that monitor, then **Home**.
+
+During a title-bar drag, EdgeMonitor leaves room for the window where it could otherwise spill onto another physical monitor. You can pull back as soon as the window reaches the return edge. Let go to use the full page again. Oversized windows and apps with custom drag controls may still overlap another screen.
 
 ## Tray menu guide
 
